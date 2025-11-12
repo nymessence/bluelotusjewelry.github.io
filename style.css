@@ -1,0 +1,61 @@
+:root {
+    /* Define variables from the configuration */
+    --hex-radius: 80px; /* Base size */
+    --hex-gap-ratio: 0.05; /* 5% gap */
+    --hex-gap-size: calc(var(--hex-radius) * var(--hex-gap-ratio));
+
+    --bg-color: white; /* Background for the gaps */
+    --color-1: #003399;
+    --color-2: #66FFFF;
+    --color-3: #9999FF;
+}
+
+body {
+    background-color: var(--bg-color);
+    overflow: hidden; /* Prevent default scrollbars */
+    margin: 0;
+    height: 100vh;
+    width: 100vw;
+}
+
+#grid-container {
+    position: relative;
+    /* This element will be transformed (translate and scale) by JS */
+    transform-origin: center center;
+}
+
+.hexagon {
+    position: absolute;
+    /* Hexagon geometry based on flat-top orientation */
+    width: calc(1.732 * var(--hex-radius)); /* sqrt(3) * R */
+    height: calc(2 * var(--hex-radius)); /* 2 * R */
+    /* The white gap is achieved by a white background and an inner colored div */
+    background-color: var(--bg-color);
+    box-sizing: border-box;
+}
+
+/* Inner element to create the actual colored hexagon shape */
+.hex-inner {
+    position: absolute;
+    top: var(--hex-gap-size);
+    left: calc(0.866 * var(--hex-gap-ratio) * var(--hex-radius)); /* Half the width of the gap */
+    
+    /* Calculate inner dimensions based on gap size */
+    width: calc(1.732 * var(--hex-radius) - 2 * var(--hex-gap-size));
+    height: calc(2 * var(--hex-radius) - 2 * var(--hex-gap-size));
+
+    /* Create the hexagon shape using clip-path */
+    clip-path: polygon(
+        50% 0%, 
+        100% 25%, 
+        100% 75%, 
+        50% 100%, 
+        0% 75%, 
+        0% 25%
+    );
+}
+
+/* Color classes for JS to assign */
+.color-1 { background-color: var(--color-1); }
+.color-2 { background-color: var(--color-2); }
+.color-3 { background-color: var(--color-3); }
