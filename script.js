@@ -2,7 +2,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const gridContainer = document.getElementById('grid-container');
 
     // --- Configuration Variables ---
-    // Core config remains here, but radius and gapRatio are read from CSS in init()
     const hexConfig = {
         zoomMin: 0.25,
         zoomMax: 4.0,
@@ -10,8 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // --- Dynamic Geometric Constants ---
-    let GAP_RATIO = 0.05; // Will be read from CSS
-    let R = 200;          // Will be read from CSS
+    let GAP_RATIO = 0.05; 
+    let R = 200;         
     const SQRT3 = Math.sqrt(3);
 
     let TILE_W = SQRT3 * R;   
@@ -25,9 +24,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let panY = 0;       
     let zoomLevel = 1.0;
     const renderedHexes = new Map();
-    const BUFFER = 6; // Ensures full screen coverage
+    const BUFFER = 6; 
     
-    let activeHex = null; // Stores the currently hovered hex element
+    let activeHex = null; 
 
     // --- Helper Functions ---
 
@@ -51,21 +50,38 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Dynamic Rotation Logic ---
 
     /**
-     * Calculates the center of a hexagon element relative to the viewport.
+     * Calculates the center of a hexagon element relative to the viewport
+     * using stable grid math and current transform state. (Fix for glitching)
      */
-    function getHexCenter(hexElement) {
-        const rect = hexElement.getBoundingClientRect();
-        // Uses the current position and dimensions, accounting for scale/pan
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        return { x: centerX, y: centerY };
+    function getHexViewportCenter(hexElement) {
+        // 1. Get the hex's fixed position relative to the grid origin (0,0) from CSS style
+        const style = getComputedStyle(hexElement);
+        const left = parseFloat(style.left);
+        const top = parseFloat(style.top);
+        
+        // Center of the hex element *in grid coordinates*
+        // left/top refer to the element's top-left corner. We add half the bounding box size.
+        const hexCenterXInGrid = left + HEX_BOUNDING_W / 2;
+        const hexCenterYInGrid = top + HEX_BOUNDING_H / 2;
+
+        // 2. Apply the grid container's transform (pan, center offset, and zoom)
+        
+        // Grid center offset (from updateGridTransform):
+        const centerPanX = panX + window.innerWidth / 2;
+        const centerPanY = panY + window.innerHeight / 2;
+
+        // Viewport position calculation:
+        const viewportX = centerPanX + hexCenterXInGrid * zoomLevel;
+        const viewportY = centerPanY + hexCenterYInGrid * zoomLevel;
+
+        return { x: viewportX, y: viewportY };
     }
+
 
     /**
      * Handles the rotation and visual feedback based on mouse position.
      */
     function handleHexHover(e) {
-        // Find the hexagon element under the cursor
         const targetElement = document.elementFromPoint(e.clientX, e.clientY);
         let newActiveHex = null;
 
@@ -73,40 +89,40 @@ document.addEventListener('DOMContentLoaded', () => {
             newActiveHex = targetElement;
         }
 
-        // 1. Handle Hexagon Change (Mouse entered new hex or left previous)
+        // 1. Handle Hexagon Change
         if (newActiveHex !== activeHex) {
             if (activeHex) {
                 // Reset old hex
                 activeHex.classList.remove('rotating-hex');
-                // Ensure reset uses the transition set in CSS
                 activeHex.style.transform = `translateZ(0) scale(1)`; 
             }
             if (newActiveHex) {
                 // Activate new hex
                 newActiveHex.classList.add('rotating-hex');
-                // Initial lift/scale is set here
+                newActiveHex.style.transform = `translateZ(20px) scale(1.02) rotateX(0deg) rotateY(0deg)`; 
             }
             activeHex = newActiveHex;
         }
 
         // 2. Calculate and Apply Dynamic Rotation
         if (activeHex) {
-            const center = getHexCenter(activeHex);
+            // FIX: Use stable grid math
+            const center = getHexViewportCenter(activeHex); 
             
             // Calculate mouse position relative to the hex center (-1 to 1 range)
-            const offsetX = (e.clientX - center.x) / (activeHex.clientWidth / 2) * zoomLevel;
-            const offsetY = (e.clientY - center.y) / (activeHex.clientHeight / 2) * zoomLevel;
+            const halfWidth = activeHex.clientWidth / 2;
+            const halfHeight = activeHex.clientHeight / 2;
+            
+            // Normalize offset by current scale
+            const offsetX = (e.clientX - center.x) / (halfWidth * zoomLevel);
+            const offsetY = (e.clientY - center.y) / (halfHeight * zoomLevel);
 
-            // Define max rotation degrees
             const maxRotation = 15; 
             
-            // Rotation calculation: 
-            // - offsetX (moving right) -> rotates left (negative Y-axis rotation)
-            // - offsetY (moving down) -> rotates up (positive X-axis rotation)
             const rotateY = -offsetX * maxRotation; 
             const rotateX = offsetY * maxRotation;  
             
-            // Apply all transforms together, including the static lift and scale
+            // Reapply static lift/scale along with dynamic rotation
             activeHex.style.transform = `
                 translateZ(20px) 
                 scale(1.02)
@@ -186,7 +202,6 @@ document.addEventListener('DOMContentLoaded', () => {
             startPanY = panY;
             gridContainer.style.cursor = 'grabbing';
             
-            // Prevent dynamic hover during drag
             document.removeEventListener('mousemove', handleHexHover); 
         }
     }
@@ -210,7 +225,6 @@ document.addEventListener('DOMContentLoaded', () => {
             gridContainer.style.cursor = 'grab';
             updateVisibleHexes();
             
-            // Re-enable dynamic hover after drag
             document.addEventListener('mousemove', handleHexHover); 
         }
     }
@@ -271,7 +285,6 @@ document.addEventListener('DOMContentLoaded', () => {
         document.addEventListener('wheel', handleWheel, { passive: false });
         window.addEventListener('resize', updateVisibleHexes); 
         
-        // Dynamic hover listener (initially active)
         document.addEventListener('mousemove', handleHexHover);
 
         updateGridTransform();
