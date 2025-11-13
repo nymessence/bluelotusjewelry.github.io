@@ -18,7 +18,11 @@ export class DebugPanel {
 
         this._setupNumberToggle();
         this._setupGapRatio(rootStyles);
+        this._setupHexRadius(rootStyles); 
         this._setupColorControls(rootStyles);
+        
+        // CRITICAL: Ensure initial CSS variables are set 
+        this.renderer.updateCSSVariables(); 
     }
 
     _setupNumberToggle() {
@@ -54,6 +58,34 @@ export class DebugPanel {
         }
     }
 
+    _setupHexRadius(rootStyles) {
+        const input = document.getElementById('dbg-hex-radius');
+        const valueSpan = document.getElementById('dbg-hex-radius-value');
+
+        if (!input || !valueSpan) return;
+        
+        // Initialize values from config
+        input.value = this.config.hexRadius;
+        valueSpan.textContent = this.config.hexRadius;
+
+        input.addEventListener('input', (e) => {
+            const newRadius = parseInt(e.target.value, 10) || 0;
+            valueSpan.textContent = newRadius;
+            
+            // 1. Update config
+            this.config.hexRadius = newRadius;
+            
+            // 2. Recalculate geometry based on new radius
+            this.geometry.recalculateGeometry(); 
+            
+            // 3. CRITICAL: Update CSS variables in the renderer
+            this.renderer.updateCSSVariables(); 
+            
+            // 4. Re-render hexes
+            this.renderer.updateVisibleHexes(true);
+        });
+    }
+
     _setupGapRatio(rootStyles) {
         const input = document.getElementById('dbg-gap-ratio');
         const valueSpan = document.getElementById('dbg-gap-ratio-value');
@@ -61,17 +93,27 @@ export class DebugPanel {
         if (!input || !valueSpan) return;
 
         const cssValue = this._getCssVar(rootStyles, '--hex-gap-ratio');
-        this.geometry.gapRatio = parseFloat(cssValue) || 0.05;
-        input.value = this.geometry.gapRatio.toFixed(3);
-        valueSpan.textContent = this.geometry.gapRatio.toFixed(3);
+        this.config.gapRatio = parseFloat(cssValue) || 0.05; // Use config property
+        input.value = this.config.gapRatio.toFixed(3);
+        valueSpan.textContent = this.config.gapRatio.toFixed(3);
         
         input.addEventListener('input', (e) => {
             const newRatio = parseFloat(e.target.value) || 0;
             valueSpan.textContent = newRatio.toFixed(3);
             
-            this.root.style.setProperty('--hex-gap-ratio', newRatio);
-            this.geometry.gapRatio = newRatio;
-            this.geometry.updateConstants();
+            // 1. Update config
+            this.config.gapRatio = newRatio;
+            
+            // 2. Recalculate geometry (updates actualR, tileW, tileH, hexBoundingW, etc.)
+            this.geometry.recalculateGeometry(); 
+            
+            // 3. CRITICAL FIX: Update all necessary CSS variables via the renderer
+            this.renderer.updateCSSVariables(); 
+            // NOTE: The direct CSS variable update for --hex-gap-ratio is now redundant 
+            // but harmless if updateCSSVariables is implemented correctly.
+            // this.root.style.setProperty('--hex-gap-ratio', newRatio); 
+
+            // 4. Re-render hexes
             this.renderer.updateVisibleHexes(true);
         });
     }

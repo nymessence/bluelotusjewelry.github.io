@@ -1,20 +1,17 @@
 export class HexGeometry {
     constructor(config) {
-        this.config = config;
+        this.config = config; // Now directly referencing config for hexRadius
         this.SQRT3 = Math.sqrt(3);
-        
-        // Will be initialized from CSS or defaults
-        this.gapRatio = 0.05;
-        this.R = 200;
-        this.baseScale = 1.0;
-        
-        // Dependent values
-        this.tileW = 0;
-        this.tileH = 0;
-        this.hexBoundingW = 0;
-        this.hexBoundingH = 0;
+
+        // Properties derived from config (will be set in recalculateGeometry)
+        this.tileW = 0; // Horizontal distance between hex centers (x-step)
+        this.tileH = 0; // Vertical distance between hex centers (y-step)
+        this.hexBoundingW = 0; // 2 * R * cos(30)
+        this.hexBoundingH = 0; // 2 * R
         this.gapSize = 0;
-        
+        this.baseScale = 1.0;
+        this.actualR = 0; // The radius of the visible hexagon part
+
         // Cube direction vectors (ordered for spiral traversal)
         this.CUBE_DIRECTIONS = [
             { x: 1, z: 0 },   // E
@@ -24,30 +21,55 @@ export class HexGeometry {
             { x: 0, z: -1 },  // NW
             { x: 1, z: -1 }   // NE
         ];
+
+        // Ensure geometry is calculated on instantiation using default config values
+        this.recalculateGeometry(); 
     }
 
     initFromCSS(rootStyles) {
+        // Read gap ratio from CSS
         const cssGapRatio = rootStyles.getPropertyValue('--hex-gap-ratio').trim();
-        this.gapRatio = parseFloat(cssGapRatio) || 0.05;
+        this.config.gapRatio = parseFloat(cssGapRatio) || 0.05;
 
+        // Read radius from CSS and update config
         let cssRadiusValue = rootStyles.getPropertyValue('--hex-radius').trim();
         cssRadiusValue = cssRadiusValue.replace('px', '').replace(/[""]/g, ''); 
-        this.R = parseInt(cssRadiusValue, 10) || 200;
+        const parsedR = parseInt(cssRadiusValue, 10);
         
-        if (this.R < 10) {
-            this.R = 200;
+        // Use parsed value if valid, otherwise use the config default (which is 200)
+        if (!isNaN(parsedR) && parsedR >= 10) {
+            this.config.hexRadius = parsedR;
         }
 
-        this.updateConstants();
+        // Call the central recalculation method
+        this.recalculateGeometry();
     }
 
-    updateConstants() {
-        this.tileW = this.SQRT3 * this.R;
-        this.tileH = 1.5 * this.R;
-        this.hexBoundingW = this.SQRT3 * this.R;
-        this.hexBoundingH = 2 * this.R;
-        this.gapSize = this.R * this.gapRatio;
-        this.baseScale = 1.0 - 2 * this.gapRatio;
+    /**
+     * Recalculates all internal geometry parameters based on this.config.hexRadius and this.config.gapRatio.
+     * This is the single source of truth for geometry constants.
+     */
+    recalculateGeometry() {
+        const R = this.config.hexRadius;
+        const gapRatio = this.config.gapRatio;
+        
+        // Full dimensions of the bounding box for an R-radius hex (Correct)
+        this.hexBoundingW = this.SQRT3 * R; // Bounding box width: sqrt(3) * R
+        this.hexBoundingH = 2 * R;          // Bounding box height: 2 * R
+
+        // The factor used to scale down the hex for the gap
+        this.baseScale = 1.0 - 2 * gapRatio;
+        this.actualR = R * (1.0 - gapRatio);
+        
+        // CRITICAL FIX: Swap tileW and tileH calculations for flat-top hexes
+        // X-step (horizontal distance between centers): SQRT3 * actualR
+        this.tileW = this.SQRT3 * this.actualR;
+        
+        // Y-step (vertical distance between centers): 1.5 * actualR
+        this.tileH = 1.5 * this.actualR;
+        
+        // Calculate the actual gap size in pixels (mainly for the CSS variable)
+        this.gapSize = R * gapRatio;
     }
 
     /**
@@ -123,9 +145,13 @@ export class HexGeometry {
      * Converts hex coordinates to pixel coordinates
      */
     hexToPixel(q, r) {
-        const y = this.tileH * r + this.R;
-        const offset = (r % 2 !== 0) ? this.hexBoundingW / 2 : 0;
-        const x = this.hexBoundingW * q + offset;
+        // Horizontal offset for odd rows: half of the X-step (tileW)
+        const offset = (r % 2 !== 0) ? this.tileW / 2 : 0; 
+        
+        const x = this.tileW * q + offset;
+        
+        // Y-coordinate: row step (r * tileH) + initial vertical offset (R).
+        const y = this.tileH * r + this.config.hexRadius;
         return { x, y };
     }
 
