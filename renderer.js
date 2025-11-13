@@ -8,184 +8,164 @@ export class HexRenderer {
         this.panY = 0;
         this.zoomLevel = 1.0;
         this.renderedHexes = new Map();
-        
-        // Listen for window resize
-        window.addEventListener('resize', () => this.updateVisibleHexes());
     }
 
+    //-----------------------------------------------------
+    // 1. Initialization and CSS Variable Management
+    //-----------------------------------------------------
+
     /**
-     * CRITICAL: Updates CSS variables based on HexGeometry calculations to resize the hexes visually.
-     * This method is called whenever the hexRadius or gapRatio changes.
+     * Updates critical CSS variables on the document root.
      */
     updateCSSVariables() {
         const root = document.documentElement; 
         
-        // 1. Update the base radius
         root.style.setProperty('--hex-radius', `${this.geometry.config.hexRadius}px`);
-        // 2. Update the hex container dimensions (used by the .hexagon class in CSS)
+        root.style.setProperty('--hex-gap-size', `${this.geometry.gapSize}px`);
+        root.style.setProperty('--scale', this.geometry.baseScale);
+        
+        // Set bounding box variables (mainly for fallback/reference)
         root.style.setProperty('--hex-bounding-w', `${this.geometry.hexBoundingW}px`);
         root.style.setProperty('--hex-bounding-h', `${this.geometry.hexBoundingH}px`);
-        // 3. Update spacing variables (used for positioning/translation)
-        root.style.setProperty('--hex-gap-size', `${this.geometry.gapSize}px`);
-        root.style.setProperty('--hex-scale-factor', `${this.geometry.baseScale}`);
     }
 
+    /**
+     * Updates the CSS transform for the entire grid container.
+     */
     updateGridTransform() {
-        const centerPanX = this.panX * this.zoomLevel + window.innerWidth / 2;
-        const centerPanY = this.panY * this.zoomLevel + window.innerHeight / 2;
-        
-        this.gridContainer.style.transform = 
-            `translate(${centerPanX}px, ${centerPanY}px) scale(${this.zoomLevel})`;
+        this.gridContainer.style.transform = `
+            translate(${this.panX}px, ${this.panY}px) 
+            scale(${this.zoomLevel})
+        `;
     }
 
+    /**
+     * Centers the view on a specific hex coordinate.
+     */
     centerOnHex(q, r) {
-        const { x: targetCenterX, y: targetCenterY } = this.geometry.hexToPixel(q, r);
-        this.panX = -targetCenterX;
-        this.panY = -targetCenterY;
+        const { x, y } = this.geometry.hexToPixel(q, r);
+        
+        this.panX = -x * this.zoomLevel + window.innerWidth / 2;
+        this.panY = -y * this.zoomLevel + window.innerHeight / 2;
+        
         this.updateGridTransform();
     }
 
+    //-----------------------------------------------------
+    // 2. Rendering Logic
+    //-----------------------------------------------------
+    
+    getTopLeftCoord() {
+        // Find the grid coordinate corresponding to the top-left of the viewport.
+        const viewCenterX = -this.panX / this.zoomLevel;
+        const viewCenterY = -this.panY / this.zoomLevel;
+
+        const halfWidth = window.innerWidth / (2 * this.zoomLevel);
+        const halfHeight = window.innerHeight / (2 * this.zoomLevel);
+        
+        // Calculate the starting hex coordinates with buffer
+        const q_start = Math.floor((viewCenterX - halfWidth) / this.geometry.tileW - this.config.buffer / 2);
+        const r_start = Math.floor((viewCenterY - halfHeight) / this.geometry.tileH - this.config.buffer / 2);
+
+        return { q: q_start, r: r_start };
+    }
+
     updateVisibleHexes(forceRedraw = false) {
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
-
-        const invZoom = 1 / this.zoomLevel;
-        const viewCenterPixelX = (-this.panX) * invZoom;
-        const viewCenterPixelY = (-this.panY) * invZoom;
-
-        // Ensure geometry is valid before proceeding
-        if (this.geometry.hexBoundingW <= 0 || this.geometry.tileH <= 0 || this.geometry.config.hexRadius <= 0) {
-            console.error("Rendering skipped: Invalid geometric constants.");
-            return;
-        }
+        const { q: q_start, r: r_start } = this.getTopLeftCoord();
         
-        // --- ADDED TEMPORARY DEBUG LOG ---
-        console.log(`Renderer Check: Radius=${this.geometry.config.hexRadius}, BoundingW=${this.geometry.hexBoundingW}`);
-        // --- END TEMPORARY DEBUG LOG ---
+        const tileW_scaled = this.geometry.tileW * this.zoomLevel;
+        const tileH_scaled = this.geometry.tileH * this.zoomLevel;
         
-        const qRange = Math.ceil((viewportWidth * invZoom / this.geometry.hexBoundingW) / 2) + this.config.buffer;
-        const rRange = Math.ceil((viewportHeight * invZoom / this.geometry.tileH) / 2) + this.config.buffer;
-
-        // Use config.hexRadius for consistency
-        const approxR_center_offset = (viewCenterPixelY - this.geometry.config.hexRadius) / this.geometry.tileH;
-        const approxR = Math.floor(approxR_center_offset);
-
-        const offset = (approxR % 2 !== 0) ? this.geometry.hexBoundingW / 2 : 0;
-        const approxQ = Math.floor((viewCenterPixelX - offset) / this.geometry.hexBoundingW);
+        const cols = Math.ceil(window.innerWidth / tileW_scaled) + this.config.buffer;
+        const rows = Math.ceil(window.innerHeight / tileH_scaled) + this.config.buffer;
 
         const hexesToKeep = new Set();
+        const newHexes = [];
 
-        for (let r = approxR - rRange; r <= approxR + rRange; r++) {
-            const qStart = approxQ - qRange;
-            const qEnd = approxQ + qRange;
-
-            for (let q = qStart; q <= qEnd; q++) {
+        // 1. Determine which hexes should be visible
+        for (let r = r_start; r < r_start + rows; r++) {
+            for (let q = q_start; q < q_start + cols; q++) {
                 const key = `${q},${r}`;
                 hexesToKeep.add(key);
-                
-                const hexNumber = this.geometry.generateSpiralNumber(q, r);
 
-                if (!this.renderedHexes.has(key)) {
-                    this._createHex(q, r, hexNumber);
-                } else {
-                    this._updateHex(q, r, hexNumber, forceRedraw);
+                if (!this.renderedHexes.has(key) || forceRedraw) {
+                    newHexes.push({ q, r, key });
                 }
             }
         }
 
-        // Remove out-of-viewport hexes
-        this.renderedHexes.forEach((element, key) => {
+        // 2. Cleanup: Remove hexes that are no longer visible
+        for (const [key, element] of this.renderedHexes.entries()) {
             if (!hexesToKeep.has(key)) {
-                element.remove();
+                this.gridContainer.removeChild(element);
                 this.renderedHexes.delete(key);
             }
-        });
-    }
-
-    _createHex(q, r, hexNumber) {
-        const key = `${q},${r}`;
-        const hexElement = document.createElement('div');
-        hexElement.className = `hexagon ${this.geometry.getColorClass(q, r)}`;
-        
-        const { x: centerX, y: centerY } = this.geometry.hexToPixel(q, r);
-        
-        // --- FIX: Recalculate position based on NEW bounding box size ---
-        const finalX = centerX - this.geometry.hexBoundingW / 2;
-        const finalY = centerY - this.geometry.hexBoundingH / 2;
-
-        hexElement.style.left = `${finalX}px`;
-        hexElement.style.top = `${finalY}px`;
-        // --- END FIX ---
-        
-        if (this.config.isDebugMode) {
-            this._addNumberOverlay(hexElement, hexNumber);
         }
-
-        this.geometry.setHexTransform(hexElement, false);
-        this.gridContainer.appendChild(hexElement);
-        this.renderedHexes.set(key, hexElement);
-    }
-
-    _updateHex(q, r, hexNumber, forceRedraw) {
-        const key = `${q},${r}`;
-        const hexElement = this.renderedHexes.get(key);
-        hexElement.className = `hexagon ${this.geometry.getColorClass(q, r)}`;
         
-        // --- FIX: Recalculate position based on NEW bounding box size if redrawing ---
-        if (forceRedraw) {
-            const { x: centerX, y: centerY } = this.geometry.hexToPixel(q, r);
-            const finalX = centerX - this.geometry.hexBoundingW / 2;
-            const finalY = centerY - this.geometry.hexBoundingH / 2;
-
-            hexElement.style.left = `${finalX}px`;
-            hexElement.style.top = `${finalY}px`;
-            
-            this.geometry.setHexTransform(hexElement, false);
-        }
-        // --- END FIX ---
-
-        if (this.config.isDebugMode) {
-            let numberSpan = hexElement.querySelector('.hex-number');
-
-            if (numberSpan) {
-                // Update font size based on new radius
-                numberSpan.textContent = hexNumber;
-                numberSpan.style.fontSize = `${this.geometry.config.hexRadius * 0.4}px`;
-            } else if (this.config.isNumberOverlayVisible) {
-                this._addNumberOverlay(hexElement, hexNumber);
+        // 3. Render new hexes
+        for (const hex of newHexes) {
+            // Remove and re-create if forcing a redraw
+            if (this.renderedHexes.has(hex.key)) {
+                this.gridContainer.removeChild(this.renderedHexes.get(hex.key));
+                this.renderedHexes.delete(hex.key);
             }
+
+            const element = this._createHexElement(hex.q, hex.r);
+            this.gridContainer.appendChild(element);
+            this.renderedHexes.set(hex.key, element);
         }
     }
-
-    _addNumberOverlay(hexElement, hexNumber) {
-        const numberSpan = document.createElement('span');
-        numberSpan.className = 'hex-number';
-        numberSpan.textContent = hexNumber;
-        hexElement.appendChild(numberSpan);
+    
+    /**
+     * Internal method to create a single hex DOM element.
+     */
+    _createHexElement(q, r) {
+        const { x, y } = this.geometry.hexToPixel(q, r);
         
-        numberSpan.style.position = 'absolute';
-        numberSpan.style.top = '50%';
-        numberSpan.style.left = '50%';
-        numberSpan.style.transform = 'translate(-50%, -50%)';
-        // Use config.hexRadius to correctly size the text
-        numberSpan.style.fontSize = `${this.geometry.config.hexRadius * 0.4}px`; 
-        numberSpan.style.fontWeight = 'bold';
-        numberSpan.style.pointerEvents = 'none';
-        numberSpan.style.zIndex = 5;
+        const hex = document.createElement('div');
+        hex.className = 'hex ' + this.geometry.getColorClass(q, r); 
+        hex.dataset.q = q;
+        hex.dataset.r = r;
+        
+        // Position on the grid
+        hex.style.left = `${x}px`;
+        hex.style.top = `${y}px`;
+        
+        // Set Bounding Box Dimensions INLINE (fixes 0x0 size)
+        hex.style.width = `${this.geometry.hexBoundingW}px`;
+        hex.style.height = `${this.geometry.hexBoundingH}px`;
+        
+        // Apply initial transform (sets scale and gap)
+        this.geometry.setHexTransform(hex, false); 
+        
+        // ⚠️ CRITICAL FIX: Always create and append the number element
+        const number = document.createElement('div');
+        number.className = 'hex-number';
+        // The generateSpiralNumber logic is now fixed in geometry.js
+        number.textContent = this.geometry.generateSpiralNumber(q, r); 
+        
+        // Center the number text
+        number.style.top = '50%';
+        number.style.left = '50%';
+        number.style.transform = 'translate(-50%, -50%)'; 
+        
+        hex.appendChild(number); // Append the number to the hex
+        
+        return hex;
     }
 
-    getHexViewportCenter(hexElement) {
-        const left = parseFloat(hexElement.style.left);
-        const top = parseFloat(hexElement.style.top);
-        
-        const hexCenterXInGrid = left + this.geometry.hexBoundingW / 2;
-        const hexCenterYInGrid = top + this.geometry.hexBoundingH / 2;
+    //-----------------------------------------------------
+    // 3. Hover Interaction Support
+    //-----------------------------------------------------
 
-        const gridContainerRect = this.gridContainer.getBoundingClientRect();
-        
-        const viewportX = gridContainerRect.left + hexCenterXInGrid * this.zoomLevel;
-        const viewportY = gridContainerRect.top + hexCenterYInGrid * this.zoomLevel;
-
-        return { x: viewportX, y: viewportY };
+    /**
+     * Gets the viewport position of a hex element's center. Used by hover.js.
+     */
+    getHexViewportCenter(element) {
+        const rect = element.getBoundingClientRect();
+        return {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2
+        };
     }
 }

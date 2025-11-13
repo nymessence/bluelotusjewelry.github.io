@@ -1,6 +1,6 @@
 /*
 --------------------------------------------------
-1. CSS Variables and Global Setup (CRITICAL)
+1. CSS Variables and Global Setup
 --------------------------------------------------
 */
 :root {
@@ -10,15 +10,11 @@
     --color-3: #8fc0a9; /* Mint Green */
     --text-color: #f0f2f5;
 
-    /* CRITICAL: These variables are set and read by JS, and used by derived properties. 
-       --hex-radius and --hex-gap-ratio are set in debug.js and renderer.js */
-
     /* The following variables are calculated and set by JS/Renderer: 
-       --hex-radius, --hex-bounding-w, --hex-bounding-h, --hex-gap-size, --hex-scale-factor 
-       We rely on JS to set the final pixel values for bounding box.
+       --hex-radius, --hex-bounding-w, --hex-bounding-h, --hex-gap-size, --scale 
     */
     
-    --hex-gap-size: calc(var(--hex-radius) * var(--hex-gap-ratio)); /* Still useful for gap compensation */
+    --hex-gap-size: 10px; /* Initial placeholder, set by JS */
 }
 
 body {
@@ -29,7 +25,7 @@ body {
     height: 100vh;
     width: 100vw;
     font-family: sans-serif;
-    perspective: 1000px; /* Set perspective on the body/viewport */
+    perspective: 1000px;
 }
 
 /*
@@ -38,33 +34,30 @@ body {
 --------------------------------------------------
 */
 #grid-container {
-    /* Positioning relative to the viewport center (handled by JS) */
     position: absolute;
     left: 0;
     top: 0;
     will-change: transform;
-    /* CRITICAL: Allows 3D rotations on children to work correctly */
     transform-style: preserve-3d; 
 }
 
-.hexagon {
+/* ⚠️ CRITICAL FIX: Selector changed to .hex */
+.hex {
     position: absolute;
-    /* FIX: Use the variables set by the HexRenderer to define the size dynamically. 
-       We assume the JS is setting --hex-bounding-w/h */
+    /* Dimensions are set inline in JS, but keeping these variables as fallback/reference */
     width: var(--hex-bounding-w);
     height: var(--hex-bounding-h);
     
     transition: transform 0.2s ease-out;
     will-change: transform;
     
-    /* CRITICAL: Defines the hexagon shape using clip-path */
+    /* ⚠️ CRITICAL FIX: Defines the hexagon shape using clip-path */
     -webkit-clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
     clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
     
-    /* Apply initial translation to compensate for the gap size (R * GAP_RATIO). */
+    /* Apply initial translation to compensate for the gap size */
     transform: translate(var(--hex-gap-size), var(--hex-gap-size));
     
-    /* Ensure the content inside the hex also respects 3D */
     transform-style: preserve-3d;
     cursor: grab;
 }
@@ -80,65 +73,75 @@ body {
 --------------------------------------------------
 */
 
-.rotating-hex {
+/* ⚠️ FIX: Selector changed to .hex.rotating-hex */
+.hex.rotating-hex {
     z-index: 10;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-    /* Transition is disabled when rotating via rAF for smoothness */
     transition: none; 
 }
 
 /*
 --------------------------------------------------
-4. Hexagon Number Overlay Visibility (FIXED)
+4. Hexagon Number Overlay Visibility
 --------------------------------------------------
 */
 
-/* Default: Hide the numbers inside each hexagon */
-.hexagon .hex-number {
+/* ⚠️ FIX: Selector changed to .hex */
+.hex .hex-number {
     position: absolute; 
     pointer-events: none; 
     color: var(--text-color);
     text-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
     
-    /* Hiding mechanism */
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%); 
+    
     visibility: hidden;
     opacity: 0;
     transition: opacity 0.3s ease-out;
 }
 
-/* CRITICAL: Make numbers visible when the grid container has the 'show-numbers' class */
-#grid-container.show-numbers .hexagon .hex-number {
+/* ⚠️ FIX: Selector changed to .hex */
+#grid-container.show-numbers .hex .hex-number {
     visibility: visible;
     opacity: 1;
 }
 
 /*
 --------------------------------------------------
-5. Debug Panel Layout and Sizing (FIXED)
+5. Debug Panel Layout and Sizing
 --------------------------------------------------
 */
 
-/* Fixes the size issue by constraining the panel width */
 #debug-panel {
-    max-width: 200px; /* Constrains the panel width */
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    padding: 10px;
+    background-color: rgba(0, 0, 0, 0.7);
+    border-radius: 5px;
+    color: var(--text-color);
+    z-index: 1000;
+    max-width: 200px;
     width: auto;
 }
 
 #debug-panel h3, #debug-panel h4 {
     color: var(--text-color);
+    margin: 5px 0;
 }
 
-/* Styles for the dynamically created toggle label (for 'Show Numbers') */
 .debug-control-label {
     display: flex;
     justify-content: space-between;
     align-items: center;
     cursor: pointer;
-    width: 100%; /* Ensures the label takes full width of the container */
+    width: 100%;
     font-weight: bold;
+    margin-bottom: 5px;
 }
 
-/* Ensure color inputs don't stretch the container */
 #debug-panel input[type="color"] {
     width: 30px; 
     height: 30px;

@@ -35,7 +35,9 @@ export class HexHoverHandler {
             if (newActiveHex) {
                 this.activeHex = newActiveHex;
                 this.activeHex.classList.add('rotating-hex');
-                this.geometry.setHexTransform(this.activeHex, true);
+                
+                // Use initial transform without rotation first
+                this.geometry.setHexTransform(this.activeHex, true, 0, 0);
                 
                 if (!this.isRotating) {
                     this.isRotating = true;
@@ -56,10 +58,24 @@ export class HexHoverHandler {
         }
 
         const center = this.renderer.getHexViewportCenter(this.activeHex);
-        const R_scaled = this.geometry.R * this.renderer.zoomLevel * this.geometry.baseScale;
+        const R_scaled = this.geometry.config.hexRadius * this.renderer.zoomLevel * this.geometry.baseScale;
+        
+        // Safety check to prevent division by zero or NaN
+        if (!R_scaled || R_scaled === 0 || !isFinite(R_scaled)) {
+            console.warn('Invalid R_scaled:', R_scaled);
+            this.isRotating = false;
+            return;
+        }
         
         const offsetX = (this.lastMouseEvent.clientX - center.x) / R_scaled;
         const offsetY = (this.lastMouseEvent.clientY - center.y) / R_scaled;
+
+        // Safety check for NaN values
+        if (!isFinite(offsetX) || !isFinite(offsetY)) {
+            console.warn('Invalid offsets:', { offsetX, offsetY, center, R_scaled });
+            this.isRotating = false;
+            return;
+        }
 
         const maxRotation = 15;
         const rotateY = -offsetX * maxRotation;
@@ -73,7 +89,7 @@ export class HexHoverHandler {
     findHexAtMouse(mouseX, mouseY) {
         for (const hex of this.renderer.renderedHexes.values()) {
             const center = this.renderer.getHexViewportCenter(hex);
-            const R_scaled = this.geometry.R * this.renderer.zoomLevel * this.geometry.baseScale;
+            const R_scaled = this.geometry.config.hexRadius * this.renderer.zoomLevel * this.geometry.baseScale;
             const W_scaled = this.geometry.SQRT3 * R_scaled;
 
             const x = mouseX - center.x;

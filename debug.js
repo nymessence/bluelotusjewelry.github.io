@@ -17,14 +17,17 @@ export class DebugPanel {
         if (debugPanel) debugPanel.style.display = 'block';
 
         this._setupNumberToggle();
-        this._setupGapRatio(rootStyles);
+        this._setupGapRatio(rootStyles); 
         this._setupHexRadius(rootStyles); 
         this._setupColorControls(rootStyles);
         
-        // CRITICAL: Ensure initial CSS variables are set 
+        // CRITICAL: Ensure initial CSS variables are set
         this.renderer.updateCSSVariables(); 
     }
 
+    /**
+     * ⚠️ CRITICAL FIX: Correctly toggles the 'show-numbers' class on the grid container.
+     */
     _setupNumberToggle() {
         const container = document.getElementById('dbg-number-toggle-container');
         if (!container) return;
@@ -37,82 +40,78 @@ export class DebugPanel {
         checkbox.type = 'checkbox';
         checkbox.id = 'dbg-number-toggle';
         checkbox.checked = this.config.isNumberOverlayVisible;
+
+        // Get the grid container reference
+        const gridContainer = this.renderer.gridContainer; 
+        
+        // Set initial state
+        if (this.config.isNumberOverlayVisible) {
+            gridContainer.classList.add('show-numbers');
+        } else {
+            gridContainer.classList.remove('show-numbers');
+        }
     
         checkbox.addEventListener('change', (e) => {
             this.config.isNumberOverlayVisible = e.target.checked;
             
-            if (this.config.isNumberOverlayVisible) {
-                this.renderer.gridContainer.classList.add('show-numbers');
+            if (e.target.checked) {
+                gridContainer.classList.add('show-numbers');
             } else {
-                this.renderer.gridContainer.classList.remove('show-numbers');
+                gridContainer.classList.remove('show-numbers');
             }
 
-            this.renderer.updateVisibleHexes(true);
+            // CSS handles visibility, no need to force a re-render.
         });
-
-        label.appendChild(checkbox);
-        container.appendChild(label);
-
-        if (this.config.isNumberOverlayVisible) {
-            this.renderer.gridContainer.classList.add('show-numbers');
-        }
-    }
-
-    _setupHexRadius(rootStyles) {
-        const input = document.getElementById('dbg-hex-radius');
-        const valueSpan = document.getElementById('dbg-hex-radius-value');
-
-        if (!input || !valueSpan) return;
         
-        // Initialize values from config
-        input.value = this.config.hexRadius;
-        valueSpan.textContent = this.config.hexRadius;
-
-        input.addEventListener('input', (e) => {
-            const newRadius = parseInt(e.target.value, 10) || 0;
-            valueSpan.textContent = newRadius;
+        container.appendChild(label);
+        label.appendChild(checkbox);
+    }
+    
+    _setupHexRadius(rootStyles) {
+        const element = document.getElementById('dbg-radius-slider');
+        if (!element) return;
+    
+        element.value = this.config.hexRadius;
+        
+        element.addEventListener('input', (e) => {
+            const newRadius = parseInt(e.target.value, 10);
             
-            // 1. Update config
+            // 1. Update config and geometry
             this.config.hexRadius = newRadius;
-            
-            // 2. Recalculate geometry based on new radius
             this.geometry.recalculateGeometry(); 
             
-            // 3. CRITICAL: Update CSS variables in the renderer
+            // 2. Update CSS variables (for scale, gap, etc.)
             this.renderer.updateCSSVariables(); 
-            
-            // 4. Re-render hexes
+
+            // 3. Re-render hexes
             this.renderer.updateVisibleHexes(true);
         });
     }
 
+    /**
+     * Fixes the debug mode hang by correctly recalculating geometry and updating CSS variables.
+     */
     _setupGapRatio(rootStyles) {
-        const input = document.getElementById('dbg-gap-ratio');
-        const valueSpan = document.getElementById('dbg-gap-ratio-value');
-        
-        if (!input || !valueSpan) return;
+        const element = document.getElementById('dbg-gap-slider');
+        if (!element) return;
+    
+        const currentRatio = this.config.gapRatio;
+        element.value = currentRatio;
+        document.getElementById('dbg-gap-output').textContent = currentRatio.toFixed(3);
+    
+        element.addEventListener('input', (e) => {
+            const newRatio = parseFloat(e.target.value);
+            document.getElementById('dbg-gap-output').textContent = newRatio.toFixed(3);
 
-        const cssValue = this._getCssVar(rootStyles, '--hex-gap-ratio');
-        this.config.gapRatio = parseFloat(cssValue) || 0.05; // Use config property
-        input.value = this.config.gapRatio.toFixed(3);
-        valueSpan.textContent = this.config.gapRatio.toFixed(3);
-        
-        input.addEventListener('input', (e) => {
-            const newRatio = parseFloat(e.target.value) || 0;
-            valueSpan.textContent = newRatio.toFixed(3);
-            
             // 1. Update config
             this.config.gapRatio = newRatio;
             
-            // 2. Recalculate geometry (updates actualR, tileW, tileH, hexBoundingW, etc.)
+            // 2. Recalculate geometry
             this.geometry.recalculateGeometry(); 
             
-            // 3. CRITICAL FIX: Update all necessary CSS variables via the renderer
+            // 3. Update CSS variables (for scale and gap)
             this.renderer.updateCSSVariables(); 
-            // NOTE: The direct CSS variable update for --hex-gap-ratio is now redundant 
-            // but harmless if updateCSSVariables is implemented correctly.
-            // this.root.style.setProperty('--hex-gap-ratio', newRatio); 
-
+            
             // 4. Re-render hexes
             this.renderer.updateVisibleHexes(true);
         });
@@ -150,8 +149,7 @@ export class DebugPanel {
         element.addEventListener('input', (e) => handler(e.target.value));
     }
 
-    _getCssVar(rootStyles, name) {
-        let value = rootStyles.getPropertyValue(name).trim();
-        return value.replace(/["']/g, "");
+    _getCssVar(rootStyles, cssVar) {
+        return rootStyles.getPropertyValue(cssVar).trim();
     }
 }

@@ -21,9 +21,10 @@ export class InputHandler {
     }
 
     handleMouseDown(e) {
+        // Prevent interaction if clicking on the debug panel
         if (e.target.closest('#debug-panel')) return;
 
-        if (e.button === 0) {
+        if (e.button === 0) { // Left mouse button
             this.isPanning = true;
             this.startMouseX = e.clientX;
             this.startMouseY = e.clientY;
@@ -39,15 +40,16 @@ export class InputHandler {
         if (this.isPanning) {
             const dx = e.clientX - this.startMouseX;
             const dy = e.clientY - this.startMouseY;
-
-            this.renderer.panX = this.startPanX + dx / this.renderer.zoomLevel;
-            this.renderer.panY = this.startPanY + dy / this.renderer.zoomLevel;
-
-            this.renderer.updateGridTransform();
             
+            // Update pan coordinates directly
+            this.renderer.panX = this.startPanX + dx;
+            this.renderer.panY = this.startPanY + dy;
+            
+            // Schedule transform update using requestAnimationFrame for performance
             if (!this.panUpdateScheduled) {
                 this.panUpdateScheduled = true;
                 requestAnimationFrame(() => {
+                    this.renderer.updateGridTransform();
                     this.renderer.updateVisibleHexes();
                     this.panUpdateScheduled = false;
                 });
@@ -65,6 +67,9 @@ export class InputHandler {
         }
     }
 
+    /**
+     * ⚠️ CRITICAL FIX: Handles centered zoom using the mouse position as the pivot point.
+     */
     handleWheel(e) {
         e.preventDefault();
 
@@ -82,18 +87,19 @@ export class InputHandler {
         const mouseX = e.clientX;
         const mouseY = e.clientY;
         
-        const gridCenterX = this.renderer.panX * this.renderer.zoomLevel + window.innerWidth / 2;
-        const gridCenterY = this.renderer.panY * this.renderer.zoomLevel + window.innerHeight / 2;
+        // 1. Calculate the Global Grid Coordinate (G_x, G_y) under the mouse
+        // G_x = (M_x - P_x) / Z_old
+        const gridX_under_mouse = (mouseX - this.renderer.panX) / this.renderer.zoomLevel;
+        const gridY_under_mouse = (mouseY - this.renderer.panY) / this.renderer.zoomLevel;
 
-        const relX = mouseX - gridCenterX;
-        const relY = mouseY - gridCenterY;
-        
-        this.renderer.panX -= relX * (1/newZoom - 1/this.renderer.zoomLevel);
-        this.renderer.panY -= relY * (1/newZoom - 1/this.renderer.zoomLevel);
+        // 2. Calculate the New Pan (P_x_new) to keep G_x, G_y fixed under M_x, M_y at Z_new
+        // P_x_new = M_x - G_x * Z_new
+        this.renderer.panX = mouseX - gridX_under_mouse * newZoom;
+        this.renderer.panY = mouseY - gridY_under_mouse * newZoom;
 
+        // 3. Apply the new zoom level
         this.renderer.zoomLevel = newZoom;
-
         this.renderer.updateGridTransform();
-        requestAnimationFrame(() => this.renderer.updateVisibleHexes());
+        this.renderer.updateVisibleHexes();
     }
 }

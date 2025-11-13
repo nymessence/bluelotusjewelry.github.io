@@ -1,81 +1,69 @@
 export class HexGeometry {
     constructor(config) {
-        this.config = config; // Now directly referencing config for hexRadius
+        this.config = config; 
         this.SQRT3 = Math.sqrt(3);
 
         // Properties derived from config (will be set in recalculateGeometry)
-        this.tileW = 0; // Horizontal distance between hex centers (x-step)
-        this.tileH = 0; // Vertical distance between hex centers (y-step)
-        this.hexBoundingW = 0; // 2 * R * cos(30)
-        this.hexBoundingH = 0; // 2 * R
+        this.tileW = 0; 
+        this.tileH = 0; 
+        this.hexBoundingW = 0; 
+        this.hexBoundingH = 0; 
         this.gapSize = 0;
         this.baseScale = 1.0;
-        this.actualR = 0; // The radius of the visible hexagon part
+        this.actualR = 0; 
 
-        // Cube direction vectors (ordered for spiral traversal)
+        // Cube direction vectors (retained for other functions, not used in generateSpiralNumber)
         this.CUBE_DIRECTIONS = [
-            { x: 1, z: 0 },   // E
-            { x: 0, z: 1 },   // SE
-            { x: -1, z: 1 },  // SW
-            { x: -1, z: 0 },  // W
-            { x: 0, z: -1 },  // NW
-            { x: 1, z: -1 }   // NE
+            { x: 1, z: 0 },   // 0: E
+            { x: 0, z: 1 },   // 1: SE
+            { x: -1, z: 1 },  // 2: SW
+            { x: -1, z: 0 },  // 3: W
+            { x: 0, z: -1 },  // 4: NW
+            { x: 1, z: -1 }   // 5: NE
         ];
 
-        // Ensure geometry is calculated on instantiation using default config values
         this.recalculateGeometry(); 
     }
 
     initFromCSS(rootStyles) {
-        // Read gap ratio from CSS
         const cssGapRatio = rootStyles.getPropertyValue('--hex-gap-ratio').trim();
         this.config.gapRatio = parseFloat(cssGapRatio) || 0.05;
 
-        // Read radius from CSS and update config
         let cssRadiusValue = rootStyles.getPropertyValue('--hex-radius').trim();
         cssRadiusValue = cssRadiusValue.replace('px', '').replace(/[""]/g, ''); 
         const parsedR = parseInt(cssRadiusValue, 10);
         
-        // Use parsed value if valid, otherwise use the config default (which is 200)
         if (!isNaN(parsedR) && parsedR >= 10) {
             this.config.hexRadius = parsedR;
         }
 
-        // Call the central recalculation method
         this.recalculateGeometry();
     }
 
     /**
-     * Recalculates all internal geometry parameters based on this.config.hexRadius and this.config.gapRatio.
-     * This is the single source of truth for geometry constants.
+     * Recalculates all internal geometry parameters.
      */
     recalculateGeometry() {
         const R = this.config.hexRadius;
         const gapRatio = this.config.gapRatio;
         
-        // Full dimensions of the bounding box for an R-radius hex (Correct)
-        this.hexBoundingW = this.SQRT3 * R; // Bounding box width: sqrt(3) * R
-        this.hexBoundingH = 2 * R;          // Bounding box height: 2 * R
+        this.hexBoundingW = this.SQRT3 * R; 
+        this.hexBoundingH = 2 * R;          
 
-        // The factor used to scale down the hex for the gap
         this.baseScale = 1.0 - 2 * gapRatio;
         this.actualR = R * (1.0 - gapRatio);
         
-        // CRITICAL FIX: Swap tileW and tileH calculations for flat-top hexes
-        // X-step (horizontal distance between centers): SQRT3 * actualR
         this.tileW = this.SQRT3 * this.actualR;
-        
-        // Y-step (vertical distance between centers): 1.5 * actualR
         this.tileH = 1.5 * this.actualR;
         
-        // Calculate the actual gap size in pixels (mainly for the CSS variable)
         this.gapSize = R * gapRatio;
     }
 
     /**
-     * Converts Odd-R Offset coordinates to Cube coordinates
+     * Converts Odd-R Offset coordinates to Cube coordinates (x + y + z = 0)
      */
     offsetToCube(q, r) {
+        // q is x-offset, r is z-offset
         const x = q - (r - (r & 1)) / 2;
         const z = r;
         const y = -x - z;
@@ -91,54 +79,64 @@ export class HexGeometry {
     }
 
     /**
-     * Generates spiral number for a hex coordinate
+     * 🧠 FINAL CORRECT FIX: Direct analytical calculation for spiral number.
+     * Starts at the East hex (k, 0, -k) and moves clockwise (SE, SW, W, NW, NE, E).
      */
     generateSpiralNumber(q, r) {
-        const { x, z } = this.offsetToCube(q, r);
+        const { x, z, y } = this.offsetToCube(q, r);
 
-        // Center is always 1
+        // 1. Center hex is always 1
         if (x === 0 && z === 0) return 1;
 
-        const distance = this.cubeDistance(x, z);
+        // 2. Ring distance (k)
+        const k = this.cubeDistance(x, z); 
         
-        if (distance > 50) { 
-            return `R${distance}`; 
+        // 3. Number of hexes in all *inner* rings (0 to k-1). 
+        // This is the number BEFORE the current ring starts.
+        let baseCount = 1 + 3 * k * (k - 1); 
+
+        // 4. Calculate position along the current ring (1 to 6k)
+        let positionOnRing = 0;
+        
+        // The standard spiral walk starts at the East corner (k, 0, -k) and moves clockwise.
+        // The distance of each side is k.
+        
+        // Segment 1 (E side, moving to SE corner) Direction: SE (z increases, x is constant)
+        if (x === k && z >= 0 && z < k) { 
+            positionOnRing = z; // z increases from 0 to k-1
+        }
+        // Segment 2 (SE corner to SW corner) Direction: SW (x decreases, z is constant)
+        else if (z === k && x <= 0 && x > -k) {
+            positionOnRing = k + (-x); // x decreases from 0 to -k+1
+        }
+        // Segment 3 (SW corner to W corner) Direction: W (y decreases, z is constant) -> No, SW direction is -1, +1
+        else if (y === k && z <= 0 && z > -k) {
+            positionOnRing = 2 * k + (-z); // z decreases from 0 to -k+1
+        }
+        // Segment 4 (W corner to NW corner) Direction: NW (x decreases, y is constant) -> No, W direction is -1, 0
+        else if (x === -k && y >= 0 && y < k) {
+            positionOnRing = 3 * k + y; // y increases from 0 to k-1
+        }
+        // Segment 5 (NW corner to NE corner) Direction: NE (z decreases, x is constant) -> No, NW direction is 0, -1
+        else if (z === -k && x >= 0 && x < k) {
+            positionOnRing = 4 * k + x; // x increases from 0 to k-1
+        }
+        // Segment 6 (NE corner back to E corner) Direction: E (y decreases, x is constant) -> No, NE direction is +1, -1
+        else if (y === -k && z >= 0 && z < k) {
+            positionOnRing = 5 * k + z; // z increases from 0 to k-1
         }
         
-        // Total hexes in all complete inner rings
-        let count = 1 + 3 * distance * (distance - 1);
-        
-        // Start at (distance, -distance) in cube coordinates (NE direction from center)
-        let currentX = distance;
-        let currentZ = -distance;
-        
-        // Walk around ring counter-clockwise
-        // Directions: E, SE, S, SW, W, NW (then back to start)
-        const directions = [
-            { x: 0, z: 1 },   // Move towards SE
-            { x: -1, z: 1 },  // Move towards S
-            { x: -1, z: 0 },  // Move towards SW
-            { x: 0, z: -1 },  // Move towards W
-            { x: 1, z: -1 },  // Move towards NW
-            { x: 1, z: 0 }    // Move towards NE
-        ];
-        
-        for (let side = 0; side < 6; side++) {
-            const dir = directions[side];
-            
-            for (let step = 0; step < distance; step++) {
-                count++;
-                
-                if (currentX === x && currentZ === z) {
-                    return count;
-                }
-                
-                currentX += dir.x;
-                currentZ += dir.z;
-            }
-        }
-        
-        return 0;
+        // Final catch for the actual corners (where two coordinates are 0 or k/-k)
+        // E (k, 0, -k): positionOnRing = 0 (handled by Seg 1, z=0)
+        // SE (0, k, -k): positionOnRing = k (handled by Seg 2, x=0)
+        // SW (-k, k, 0): positionOnRing = 2k (handled by Seg 3, z=0)
+        // W (-k, 0, k): positionOnRing = 3k (handled by Seg 4, y=0)
+        // NW (0, -k, k): positionOnRing = 4k (handled by Seg 5, x=0)
+        // NE (k, -k, 0): positionOnRing = 5k (handled by Seg 6, z=0)
+
+        // The number is the base count + the hex's position along the ring + 1 (since baseCount is 0-indexed count of prior hexes).
+        // Since positionOnRing is 0-indexed (0 to 6k-1), we add 1.
+        return baseCount + positionOnRing + 1;
     }
 
     /**

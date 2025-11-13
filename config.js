@@ -1,3 +1,5 @@
+// config.js
+
 export class HexConfig {
     constructor() {
         this.zoomMin = 0.25;
@@ -5,7 +7,8 @@ export class HexConfig {
         this.colorMap = ['color-3', 'color-2', 'color-1'];
         this.buffer = 12; // Extra tiles outside viewport
         this.epsilon = 1; // Hit testing buffer
-        this.hexRadius = 200; // NEW: Default radius for the hex grid
+        this.hexRadius = 200; // Default radius for the hex grid
+        this.gapRatio = 0.05; // <--- CRITICAL: ADDED DEFAULT GAP RATIO
         
         // Debug mode
         const urlParams = new URLSearchParams(window.location.search);
