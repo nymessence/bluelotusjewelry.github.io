@@ -24,15 +24,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize the application
     function init() {
-        // Read CSS values (e.g., to override radius/gap ratio)
         const rootStyles = getComputedStyle(document.documentElement);
         geometry.initFromCSS(rootStyles);
         
-        // CRITICAL: Recalculate dimensions based on the final config values
         geometry.recalculateGeometry(); 
-        
-        // CRITICAL: Set CSS variables BEFORE any rendering
-        // This must happen whether or not we're in debug mode
         renderer.updateCSSVariables(); 
         
         console.log('Initialization complete:', {
@@ -43,15 +38,10 @@ document.addEventListener('DOMContentLoaded', () => {
             isDebugMode: config.isDebugMode
         });
         
-        // Setup debug panel (handles debug-specific controls only)
         debugPanel.setup(rootStyles);
-        
-        // Setup input handlers
         inputHandler.setup();
         hoverHandler.setup();
-        
-        // Center on origin and render
-        renderer.centerOnHex(0, 0);
+        renderer.centerOnHex(0, 0); 
         renderer.updateVisibleHexes();
     }
 

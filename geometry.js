@@ -3,7 +3,6 @@ export class HexGeometry {
         this.config = config; 
         this.SQRT3 = Math.sqrt(3);
 
-        // Properties derived from config (will be set in recalculateGeometry)
         this.tileW = 0; 
         this.tileH = 0; 
         this.hexBoundingW = 0; 
@@ -12,7 +11,7 @@ export class HexGeometry {
         this.baseScale = 1.0;
         this.actualR = 0; 
 
-        // Cube direction vectors (retained for other functions, not used in generateSpiralNumber)
+        // Standard Pointy-Top Cube Direction Vectors
         this.CUBE_DIRECTIONS = [
             { x: 1, z: 0 },   // 0: E
             { x: 0, z: 1 },   // 1: SE
@@ -53,102 +52,116 @@ export class HexGeometry {
         this.baseScale = 1.0 - 2 * gapRatio;
         this.actualR = R * (1.0 - gapRatio);
         
-        this.tileW = this.SQRT3 * this.actualR;
-        this.tileH = 1.5 * this.actualR;
+        this.tileW = this.SQRT3 * this.actualR; 
+        this.tileH = 1.5 * this.actualR;       
         
         this.gapSize = R * gapRatio;
     }
 
     /**
-     * Converts Odd-R Offset coordinates to Cube coordinates (x + y + z = 0)
+     * Odd-R axial to cube conversion with explicit center offset (0, 8).
+     * The axial hex (0, 8) is treated as the center of the spiral (cube 0,0,0).
      */
     offsetToCube(q, r) {
-        // q is x-offset, r is z-offset
-        const x = q - (r - (r & 1)) / 2;
-        const z = r;
+        // We set the cube origin (x=0, z=0) to map to the axial hex (q=0, r=8).
+        // CRITICAL FIX: To center spiral number 1 at the visual center (q=0, r=0), 
+        // we must set both offsets to 0.
+        const Q_CENTER_OFFSET = 0; 
+        const R_CENTER_OFFSET = 0; // Changed from 8 to 0
+
+        // Apply visual offset - convert from our grid's axial to the "logical" axial with (0,0) as center
+        const logicalQ = q - Q_CENTER_OFFSET;
+        const logicalR = r - R_CENTER_OFFSET;
+
+        // Standard Pointy-Top Odd-R to Cube conversion for the logical coordinates
+        const x = logicalQ - (logicalR - (logicalR & 1)) / 2;
+        const z = logicalR;
         const y = -x - z;
         return { x, z, y };
     }
 
     /**
-     * Calculates Manhattan distance in cube grid
+     * Calculates Manhattan distance in cube grid using integer coordinates
      */
     cubeDistance(x, z) {
         const y = -x - z;
-        return Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+        // ROUND ALL COORDINATES BEFORE CALCULATING DISTANCE
+        const intX = Math.round(x);
+        const intY = Math.round(y);
+        const intZ = Math.round(z);
+        return Math.max(Math.abs(intX), Math.abs(intY), Math.abs(intZ));
     }
 
     /**
-     * 🧠 FINAL CORRECT FIX: Direct analytical calculation for spiral number.
-     * Starts at the East hex (k, 0, -k) and moves clockwise (SE, SW, W, NW, NE, E).
+     * Calculates spiral number using proper hexagonal spiral.
+     * References: https://www.redblobgames.com/grids/hexagons/
      */
     generateSpiralNumber(q, r) {
-        const { x, z, y } = this.offsetToCube(q, r);
+        // Center is always 1
+        if (q === 0 && r === 0) return 1;
 
-        // 1. Center hex is always 1
-        if (x === 0 && z === 0) return 1;
-
-        // 2. Ring distance (k)
-        const k = this.cubeDistance(x, z); 
+        const target = this.offsetToCube(q, r);
+        const N = this.cubeDistance(target.x, target.z);
         
-        // 3. Number of hexes in all *inner* rings (0 to k-1). 
-        // This is the number BEFORE the current ring starts.
-        let baseCount = 1 + 3 * k * (k - 1); 
-
-        // 4. Calculate position along the current ring (1 to 6k)
-        let positionOnRing = 0;
+        // Count hexes in rings 0 through N-1
+        const prevRingsCount = 1 + 3 * N * (N - 1);
         
-        // The standard spiral walk starts at the East corner (k, 0, -k) and moves clockwise.
-        // The distance of each side is k.
+        // The 6 cube direction vectors
+        const directions = [
+            {x: 1, y: -1, z: 0},
+            {x: 1, y: 0, z: -1},
+            {x: 0, y: 1, z: -1},
+            {x: -1, y: 1, z: 0},
+            {x: -1, y: 0, z: 1},
+            {x: 0, y: -1, z: 1}
+        ];
         
-        // Segment 1 (E side, moving to SE corner) Direction: SE (z increases, x is constant)
-        if (x === k && z >= 0 && z < k) { 
-            positionOnRing = z; // z increases from 0 to k-1
-        }
-        // Segment 2 (SE corner to SW corner) Direction: SW (x decreases, z is constant)
-        else if (z === k && x <= 0 && x > -k) {
-            positionOnRing = k + (-x); // x decreases from 0 to -k+1
-        }
-        // Segment 3 (SW corner to W corner) Direction: W (y decreases, z is constant) -> No, SW direction is -1, +1
-        else if (y === k && z <= 0 && z > -k) {
-            positionOnRing = 2 * k + (-z); // z decreases from 0 to -k+1
-        }
-        // Segment 4 (W corner to NW corner) Direction: NW (x decreases, y is constant) -> No, W direction is -1, 0
-        else if (x === -k && y >= 0 && y < k) {
-            positionOnRing = 3 * k + y; // y increases from 0 to k-1
-        }
-        // Segment 5 (NW corner to NE corner) Direction: NE (z decreases, x is constant) -> No, NW direction is 0, -1
-        else if (z === -k && x >= 0 && x < k) {
-            positionOnRing = 4 * k + x; // x increases from 0 to k-1
-        }
-        // Segment 6 (NE corner back to E corner) Direction: E (y decreases, x is constant) -> No, NE direction is +1, -1
-        else if (y === -k && z >= 0 && z < k) {
-            positionOnRing = 5 * k + z; // z increases from 0 to k-1
+        // Start at a corner of ring N
+        // Convention: start by going N steps in direction 4 (which is -x, +z)
+        let hex = {x: 0, y: 0, z: 0};
+        for (let i = 0; i < N; i++) {
+            hex.x += directions[4].x;
+            hex.y += directions[4].y;
+            hex.z += directions[4].z;
         }
         
-        // Final catch for the actual corners (where two coordinates are 0 or k/-k)
-        // E (k, 0, -k): positionOnRing = 0 (handled by Seg 1, z=0)
-        // SE (0, k, -k): positionOnRing = k (handled by Seg 2, x=0)
-        // SW (-k, k, 0): positionOnRing = 2k (handled by Seg 3, z=0)
-        // W (-k, 0, k): positionOnRing = 3k (handled by Seg 4, y=0)
-        // NW (0, -k, k): positionOnRing = 4k (handled by Seg 5, x=0)
-        // NE (k, -k, 0): positionOnRing = 5k (handled by Seg 6, z=0)
-
-        // The number is the base count + the hex's position along the ring + 1 (since baseCount is 0-indexed count of prior hexes).
-        // Since positionOnRing is 0-indexed (0 to 6k-1), we add 1.
-        return baseCount + positionOnRing + 1;
+        // Now hex is at (-N, 0, N), which is one corner of the ring
+        // Walk around the ring in the spiral order
+        let num = prevRingsCount + 1;
+        
+        if (hex.x === target.x && hex.y === target.y && hex.z === target.z) {
+            return num;
+        }
+        
+        // Walk around the 6 sides of the hexagon
+        for (let i = 0; i < 6; i++) {
+            const dir = directions[i];
+            for (let j = 0; j < N; j++) {
+                hex.x += dir.x;
+                hex.y += dir.y;
+                hex.z += dir.z;
+                num++;
+                
+                if (hex.x === target.x && hex.y === target.y && hex.z === target.z) {
+                    return num;
+                }
+            }
+        }
+        
+        console.error('Failed to find hex:', {q, r, target, N});
+        return prevRingsCount + 1;
     }
 
     /**
-     * Converts hex coordinates to pixel coordinates
+     * Converts hex coordinates to pixel coordinates (Pointy-Top Odd-R)
      */
     hexToPixel(q, r) {
-        // Horizontal offset for odd rows: half of the X-step (tileW)
+        // Horizontal offset for odd rows
         const offset = (r % 2 !== 0) ? this.tileW / 2 : 0; 
         
         const x = this.tileW * q + offset;
         
-        // Y-coordinate: row step (r * tileH) + initial vertical offset (R).
+        // Y-coordinate: row step (r * tileH)
         const y = this.tileH * r + this.config.hexRadius;
         return { x, y };
     }
@@ -158,7 +171,10 @@ export class HexGeometry {
      */
     getColorClass(q, r) {
         const { x, z } = this.offsetToCube(q, r);
-        const index = ((x - z) % 3 + 3) % 3;
+        const intX = Math.round(x);
+        const intZ = Math.round(z);
+
+        const index = ((intX - intZ) % 3 + 3) % 3;
         return this.config.colorMap[index];
     }
 
