@@ -7,14 +7,18 @@
     <link rel="stylesheet" href="style.css"> 
 </head>
 <body style="background-color: var(--bg-color);">
-
     <div id="grid-container">
-        </div>
-
+    </div>
     <div id="debug-panel" style="position: fixed; top: 10px; right: 10px; padding: 12px; background: rgba(0, 0, 0, 0.7); color: #fff; border: 1px solid #333; border-radius: 8px; z-index: 10000; font-family: monospace; font-size: 13px; line-height: 1.5; display: none;">
         <h3 style="margin-top: 0; border-bottom: 1px solid #ccc; padding-bottom: 5px;">⚙️ Debug Controls</h3>
         
         <p style="font-size: 11px; margin-bottom: 10px; color: #aaa;">Add ?debug to URL to show.</p>
+        
+        <!-- NEW CONTAINER FOR NUMBER TOGGLE -->
+        <div id="dbg-number-toggle-container" style="margin: 10px 0; border-bottom: 1px solid #444; padding-bottom: 10px;">
+            <!-- The checkbox and label will be inserted here by script.js -->
+        </div>
+        <!-- END NEW CONTAINER -->
         
         <div style="margin: 10px 0; border-bottom: 1px solid #444; padding-bottom: 10px;">
             <label for="dbg-gap-ratio" style="display: block; font-weight: bold; margin-bottom: 5px;">Gap Ratio:</label>
@@ -26,7 +30,6 @@
             <label for="dbg-bg-color" style="display: block; font-weight: bold; margin-bottom: 5px;">Background Color:</label>
             <input type="color" id="dbg-bg-color">
         </div>
-
         <h4 style="margin-top: 10px;">Tile Colors:</h4>
         <div style="margin-bottom: 4px;">
             <label for="dbg-color-1" style="display: inline-block; width: 80px;">Color 1:</label>
@@ -41,7 +44,8 @@
             <input type="color" id="dbg-color-3"><br>
         </div>
     </div>
-
-    <script src="script.js"></script>
+    
+    <!-- Change script.js to main.js and add type="module" -->
+    <script type="module" src="main.js"></script>
 </body>
 </html>
