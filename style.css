@@ -10,11 +10,11 @@
     --color-3: #8fc0a9; /* Mint Green */
     --text-color: #f0f2f5;
 
-    /* The following variables are calculated and set by JS/Renderer: 
-       --hex-radius, --hex-bounding-w, --hex-bounding-h, --hex-gap-size, --scale 
-    */
-    
-    --hex-gap-size: 10px; /* Initial placeholder, set by JS */
+    --hex-radius: 200px;
+    --hex-bounding-w: 346.41px;
+    --hex-bounding-h: 400px;
+    --hex-gap-size: 10px;
+    --scale: 0.9;
 }
 
 body {
@@ -43,8 +43,8 @@ body {
 
 .hex {
     position: absolute;
-    width: var(--hex-bounding-w);
-    height: var(--hex-bounding-h);
+    width: var(--hex-bounding-w, 346.41px);
+    height: var(--hex-bounding-h, 400px);
     
     transition: transform 0.2s ease-out;
     will-change: transform;
@@ -71,6 +71,7 @@ body {
     justify-content: center;
     pointer-events: none;
     z-index: 1;
+    backface-visibility: visible !important;
 }
 
 .hex-thumbnail {
@@ -79,6 +80,7 @@ body {
     object-fit: cover;
     opacity: 0.8;
     transition: opacity 0.3s ease;
+    backface-visibility: visible !important;
 }
 
 .hex:hover .hex-thumbnail {
@@ -89,6 +91,51 @@ body {
 .color-1 { background-color: var(--color-1); }
 .color-2 { background-color: var(--color-2); }
 .color-3 { background-color: var(--color-3); }
+
+/* FIXED: Hexagon content overlay (Title container) styling */
+.hex-content-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6); 
+    
+    /* CRITICAL: Force flex centering */
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important; 
+    justify-content: center !important;
+    
+    box-sizing: border-box;
+    padding: 30px 20px;
+    
+    opacity: 0; 
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+    z-index: 3; 
+    pointer-events: none; 
+    backface-visibility: visible !important;
+}
+
+.hex.has-content .hex-thumbnail-container {
+    visibility: visible;
+}
+
+.hex-title {
+    color: var(--text-color);
+    font-size: 36px;
+    font-weight: bold;
+    text-align: center;
+    text-shadow: 2px 2px 10px rgba(0, 0, 0, 1);
+    margin: 0;
+    padding: 0;
+    line-height: 1.2;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    max-width: 90%;
+}
 
 /*
 --------------------------------------------------
@@ -102,17 +149,32 @@ body {
     transition: none; 
 }
 
+/* Ensure the overlay is visible when the hex is hovered or actively rotating */
+.hex:hover .hex-content-overlay,
+.hex.rotating-hex .hex-content-overlay {
+    opacity: 1 !important; 
+    visibility: visible !important;
+}
+
+/* Suppress the hover overlay when the grid is being dragged */
+#grid-container.is-dragging .hex-content-overlay {
+    opacity: 0 !important; 
+    visibility: hidden !important; 
+    pointer-events: none;
+}
+
 /*
 --------------------------------------------------
 4. Hexagon Number Overlay Visibility
 --------------------------------------------------
 */
-
 .hex .hex-number {
     position: absolute; 
     pointer-events: none; 
     color: var(--text-color);
     text-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+    font-size: 24px;
+    font-weight: bold;
     
     top: 50%;
     left: 50%;
@@ -121,7 +183,7 @@ body {
     visibility: hidden;
     opacity: 0;
     transition: opacity 0.3s ease-out;
-    z-index: 2;
+    z-index: 4;
 }
 
 #grid-container.show-numbers .hex .hex-number {
@@ -142,15 +204,20 @@ body {
     width: 100%;
     height: 100%;
     z-index: 9999;
-    display: none;
+    
+    display: flex;
     align-items: center;
     justify-content: center;
+    
     opacity: 0;
-    transition: opacity 0.3s ease;
+    visibility: hidden; 
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s; 
 }
 
 .hex-modal.active {
     opacity: 1;
+    visibility: visible;
+    transition: opacity 0.3s ease; 
 }
 
 .hex-modal-overlay {

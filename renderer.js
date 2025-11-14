@@ -54,27 +54,30 @@ export class HexRenderer {
     centerOnHex(q, r) {
         const { x, y } = this.geometry.hexToPixel(q, r);
         
-        this.panX = -x * this.zoomLevel + window.innerWidth / 2;
-        this.panY = -y * this.zoomLevel + window.innerHeight / 2;
+        // Calculate the center point of the target hex bounding box
+        const hexCenterX = x + this.geometry.hexBoundingW / 2;
+        const hexCenterY = y + this.geometry.hexBoundingH / 2;
+
+        // Pan the grid so the hex's center is at the center of the viewport
+        this.panX = -hexCenterX * this.zoomLevel + window.innerWidth / 2;
+        this.panY = -hexCenterY * this.zoomLevel + window.innerHeight / 2;
         
         this.updateGridTransform();
     }
 
     //-----------------------------------------------------
-    // 2. Rendering Logic
+    // 2. Rendering Logic (FIXED BOUNDARY CALCULATION)
     //-----------------------------------------------------
     
     getTopLeftCoord() {
-        // Find the grid coordinate corresponding to the top-left of the viewport.
-        const viewCenterX = -this.panX / this.zoomLevel;
-        const viewCenterY = -this.panY / this.zoomLevel;
+        // Calculate the top-left of the viewport in unscaled grid coordinates
+        const topLeftX = -this.panX / this.zoomLevel;
+        const topLeftY = -this.panY / this.zoomLevel;
 
-        const halfWidth = window.innerWidth / (2 * this.zoomLevel);
-        const halfHeight = window.innerHeight / (2 * this.zoomLevel);
-        
-        // Calculate the starting hex coordinates with buffer
-        const q_start = Math.floor((viewCenterX - halfWidth) / this.geometry.tileW - this.config.buffer / 2);
-        const r_start = Math.floor((viewCenterY - halfHeight) / this.geometry.tileH - this.config.buffer / 2);
+        // Estimate the q and r coordinates for the top-left hex to start rendering
+        // Use tileW and tileH (center-to-center distances) for the floor estimation
+        const q_start = Math.floor(topLeftX / this.geometry.tileW) - this.config.buffer;
+        const r_start = Math.floor(topLeftY / this.geometry.tileH) - this.config.buffer;
 
         return { q: q_start, r: r_start };
     }
@@ -85,8 +88,10 @@ export class HexRenderer {
         const tileW_scaled = this.geometry.tileW * this.zoomLevel;
         const tileH_scaled = this.geometry.tileH * this.zoomLevel;
         
-        const cols = Math.ceil(window.innerWidth / tileW_scaled) + this.config.buffer;
-        const rows = Math.ceil(window.innerHeight / tileH_scaled) + this.config.buffer;
+        // Calculate necessary columns/rows based on screen size and scaled tile dimensions. 
+        // Adding +2 buffer for maximum safety margin (accounts for half-tiles and buffer).
+        const cols = Math.ceil(window.innerWidth / tileW_scaled) + this.config.buffer + 2; 
+        const rows = Math.ceil(window.innerHeight / tileH_scaled) + this.config.buffer + 2; 
 
         const hexesToKeep = new Set();
         const newHexes = [];
@@ -109,7 +114,6 @@ export class HexRenderer {
                 this.gridContainer.removeChild(element);
                 this.renderedHexes.delete(key);
                 
-                // Clean up thumbnail if it exists
                 const spiralNum = this.geometry.generateSpiralNumber(
                     parseInt(element.dataset.q), 
                     parseInt(element.dataset.r)
@@ -148,9 +152,9 @@ export class HexRenderer {
         hex.dataset.q = q;
         hex.dataset.r = r;
         
-        // Position on the grid
+        // Position on the grid. y is now the correct top-edge position from geometry.js.
         hex.style.left = `${x}px`;
-        hex.style.top = `${y}px`;
+        hex.style.top = `${y}px`; 
         
         // Set Bounding Box Dimensions INLINE (fixes 0x0 size)
         hex.style.width = `${this.geometry.hexBoundingW}px`;
@@ -164,6 +168,16 @@ export class HexRenderer {
         thumbContainer.className = 'hex-thumbnail-container';
         hex.appendChild(thumbContainer);
         
+        // Create the overlay container
+        const overlay = document.createElement('div');
+        overlay.className = 'hex-content-overlay';
+        hex.appendChild(overlay);
+
+        // Create the title element (will be populated on thumbnail load)
+        const titleElement = document.createElement('div');
+        titleElement.className = 'hex-title';
+        overlay.appendChild(titleElement);
+        
         // Create number element
         const number = document.createElement('div');
         number.className = 'hex-number';
@@ -175,13 +189,6 @@ export class HexRenderer {
         number.style.transform = 'translate(-50%, -50%)'; 
         
         hex.appendChild(number);
-        
-        // Add click handler for modal
-        hex.addEventListener('click', (e) => {
-            if (this.modalHandler && !e.target.closest('#debug-panel')) {
-                this.modalHandler.openModal(hex);
-            }
-        });
         
         return hex;
     }
@@ -195,37 +202,69 @@ export class HexRenderer {
         // Skip if already loaded
         if (this.loadedThumbnails.has(spiralNum)) return;
         
-        // Check cache first
-        if (this.thumbnailCache.has(spiralNum)) {
-            this._applyThumbnail(hexElement, this.thumbnailCache.get(spiralNum));
-            this.loadedThumbnails.add(spiralNum);
-            return;
-        }
-        
-        // Load thumbnail
-        if (this.modalHandler) {
-            const thumbUrl = await this.modalHandler.getThumbnailForHex(spiralNum);
-            if (thumbUrl) {
-                this.thumbnailCache.set(spiralNum, thumbUrl);
-                this._applyThumbnail(hexElement, thumbUrl);
+        // Load thumbnail data from modalHandler
+        if (this.config.showThumbnails && this.modalHandler) {
+            const data = await this.modalHandler.getThumbnailForHex(spiralNum);
+            
+            if (data && data.thumbUrl) {
+                console.log(`Loading thumbnail for hex ${spiralNum}:`, data.thumbUrl, data.title);
+                
+                // Cache thumbnail URL to prevent re-fetching
+                this.thumbnailCache.set(spiralNum, data.thumbUrl); 
+                // Pass the title to _applyThumbnail
+                this._applyThumbnail(hexElement, data.thumbUrl, data.title);
                 this.loadedThumbnails.add(spiralNum);
+            } else {
+                console.log(`No thumbnail data for hex ${spiralNum}`);
             }
         }
     }
     
     /**
-     * Applies thumbnail image to hex element
+     * Applies thumbnail image and title to hex element
      */
-    _applyThumbnail(hexElement, thumbUrl) {
+    _applyThumbnail(hexElement, thumbUrl, titleText) {
         const container = hexElement.querySelector('.hex-thumbnail-container');
-        if (!container) return;
+        if (!container) {
+            console.warn('No thumbnail container found');
+            return;
+        }
         
+        console.log('Applying thumbnail:', thumbUrl, 'Title:', titleText);
+        
+        // Add a class to make the content visible via CSS
+        hexElement.classList.add('has-content');
+
+        // Set Image
         const img = document.createElement('img');
         img.src = thumbUrl;
         img.className = 'hex-thumbnail';
-        img.alt = '';
+        img.alt = titleText || '';
+        
+        // Add load and error handlers for debugging
+        img.onload = () => {
+            console.log('Thumbnail loaded successfully:', thumbUrl);
+        };
+        img.onerror = () => {
+            console.error('Failed to load thumbnail:', thumbUrl);
+        };
         
         container.appendChild(img);
+        
+        // Set Title from AssetMap data
+        const titleElement = hexElement.querySelector('.hex-title');
+        if (titleElement && titleText) {
+            titleElement.textContent = titleText;
+            console.log('Title set:', titleText);
+        }
+    }
+
+    /**
+     * Explicitly resets the hex transform to a flat, non-rotated state.
+     */
+    resetHexTransform(element) {
+        // Delegates to HexGeometry, setting rotation to zero and isHovered to false
+        this.geometry.setHexTransform(element, false, 0, 0); 
     }
 
     //-----------------------------------------------------

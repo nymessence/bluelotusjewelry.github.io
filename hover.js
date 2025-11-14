@@ -15,6 +15,10 @@ export class HexHoverHandler {
         this.renderer.gridContainer.style.cursor = 'grab';
     }
 
+    updateMousePosition(e) {
+        this.lastMouseEvent = e;
+    }
+
     setPanning(isPanning) {
         this.isPanning = isPanning;
         if (isPanning && this.activeHex) {
@@ -22,11 +26,21 @@ export class HexHoverHandler {
         }
     }
 
+    forceCheckHover() {
+        if (!this.isPanning && this.lastMouseEvent) {
+            this._processHover(this.lastMouseEvent.clientX, this.lastMouseEvent.clientY); 
+        }
+    }
+
     handleHover(e) {
-        if (this.isPanning || e.target.closest('#debug-panel')) return;
+        if (this.isPanning || e.target.closest('#debug-panel')) return; 
         
         this.lastMouseEvent = e;
-        const newActiveHex = this.findHexAtMouse(e.clientX, e.clientY);
+        this._processHover(e.clientX, e.clientY);
+    }
+    
+    _processHover(mouseX, mouseY) {
+        const newActiveHex = this.findHexAtMouse(mouseX, mouseY);
         
         if (newActiveHex !== this.activeHex) {
             if (this.activeHex) {
@@ -36,7 +50,6 @@ export class HexHoverHandler {
                 this.activeHex = newActiveHex;
                 this.activeHex.classList.add('rotating-hex');
                 
-                // Use initial transform without rotation first
                 this.geometry.setHexTransform(this.activeHex, true, 0, 0);
                 
                 if (!this.isRotating) {
@@ -60,7 +73,6 @@ export class HexHoverHandler {
         const center = this.renderer.getHexViewportCenter(this.activeHex);
         const R_scaled = this.geometry.config.hexRadius * this.renderer.zoomLevel * this.geometry.baseScale;
         
-        // Safety check to prevent division by zero or NaN
         if (!R_scaled || R_scaled === 0 || !isFinite(R_scaled)) {
             console.warn('Invalid R_scaled:', R_scaled);
             this.isRotating = false;
@@ -70,7 +82,6 @@ export class HexHoverHandler {
         const offsetX = (this.lastMouseEvent.clientX - center.x) / R_scaled;
         const offsetY = (this.lastMouseEvent.clientY - center.y) / R_scaled;
 
-        // Safety check for NaN values
         if (!isFinite(offsetX) || !isFinite(offsetY)) {
             console.warn('Invalid offsets:', { offsetX, offsetY, center, R_scaled });
             this.isRotating = false;
@@ -95,8 +106,10 @@ export class HexHoverHandler {
             const x = mouseX - center.x;
             const y = mouseY - center.y;
             
+            // Horizontal check (correct): Half of the rhomboid width
             if (Math.abs(x) > W_scaled / 2 + this.config.epsilon || 
-                Math.abs(y) > R_scaled * (this.geometry.SQRT3 / 2) + this.config.epsilon) {
+                // FIX: Vertical check must be against R_scaled (half of the bounding height)
+                Math.abs(y) > R_scaled + this.config.epsilon) { 
                 continue;
             }
 

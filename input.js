@@ -1,3 +1,5 @@
+// Input.js - Final Corrected
+
 export class InputHandler {
     constructor(gridContainer, renderer, hoverHandler, config) {
         this.gridContainer = gridContainer;
@@ -11,17 +13,23 @@ export class InputHandler {
         this.startMouseX = 0;
         this.startMouseY = 0;
         this.panUpdateScheduled = false;
+        
+        // Property to store the hex that received the mousedown event
+        this.clickTargetElement = null; 
+        
+        // Define a threshold for what constitutes a drag vs a click
+        this.PAN_THRESHOLD = 5; 
     }
 
     setup() {
         document.addEventListener('mousedown', (e) => this.handleMouseDown(e));
         document.addEventListener('mousemove', (e) => this.handleMouseMove(e));
-        document.addEventListener('mouseup', () => this.handleMouseUp());
+        // Ensure the event object 'e' is correctly passed to handleMouseUp
+        document.addEventListener('mouseup', (e) => this.handleMouseUp(e)); 
         document.addEventListener('wheel', (e) => this.handleWheel(e), { passive: false });
     }
 
     handleMouseDown(e) {
-        // Prevent interaction if clicking on the debug panel
         if (e.target.closest('#debug-panel')) return;
 
         if (e.button === 0) { // Left mouse button
@@ -32,20 +40,27 @@ export class InputHandler {
             this.startPanY = this.renderer.panY;
             this.gridContainer.style.cursor = 'grabbing';
             
+            // Record the hex element on mousedown.
+            this.clickTargetElement = e.target.closest('.hex'); 
+            
+            // Add a class to the container to disable visual hover via CSS
+            this.gridContainer.classList.add('is-dragging'); 
+            
+            // Signal hover handler to clear rotation state
             this.hoverHandler.setPanning(true);
         }
     }
 
     handleMouseMove(e) {
+        this.hoverHandler.updateMousePosition(e); 
+
         if (this.isPanning) {
             const dx = e.clientX - this.startMouseX;
             const dy = e.clientY - this.startMouseY;
             
-            // Update pan coordinates directly
             this.renderer.panX = this.startPanX + dx;
             this.renderer.panY = this.startPanY + dy;
             
-            // Schedule transform update using requestAnimationFrame for performance
             if (!this.panUpdateScheduled) {
                 this.panUpdateScheduled = true;
                 requestAnimationFrame(() => {
@@ -57,18 +72,47 @@ export class InputHandler {
         }
     }
 
-    handleMouseUp() {
-        if (this.isPanning) {
-            this.isPanning = false;
-            this.gridContainer.style.cursor = 'grab';
-            this.renderer.updateVisibleHexes();
+    handleMouseUp(e) {
+        // Check if a pan was initiated
+        if (!this.isPanning) return; 
+
+        // Calculate distance moved
+        const dx = e.clientX - this.startMouseX;
+        const dy = e.clientY - this.startMouseY;
+        const distance = Math.sqrt(dx * dx + dy * dy); 
+
+        this.isPanning = false;
+        this.gridContainer.style.cursor = 'grab';
+        this.renderer.updateVisibleHexes();
+        
+        // Remove the dragging class immediately
+        this.gridContainer.classList.remove('is-dragging'); 
+        
+        this.hoverHandler.setPanning(false);
+        // FIX: Removed the conflicting call to forceCheckHover()
+        
+        // If movement was below threshold, treat it as a click
+        if (distance < this.PAN_THRESHOLD) {
+            const clickedHex = this.clickTargetElement; 
             
-            this.hoverHandler.setPanning(false);
+            if (clickedHex) {
+                // 1. Reset the transform (flattens hex)
+                this.renderer.resetHexTransform(clickedHex); 
+                
+                // 2. Explicitly remove the rotation class to clear hidden states
+                clickedHex.classList.remove('rotating-hex'); 
+                
+                // 3. Open the modal
+                this.renderer.modalHandler.openModal(clickedHex); 
+            }
         }
+        
+        // IMPORTANT: Clear the click target after processing
+        this.clickTargetElement = null;
     }
 
     /**
-     * ⚠️ CRITICAL FIX: Handles centered zoom using the mouse position as the pivot point.
+     * Handles centered zoom using the mouse position as the pivot point.
      */
     handleWheel(e) {
         e.preventDefault();
@@ -87,17 +131,12 @@ export class InputHandler {
         const mouseX = e.clientX;
         const mouseY = e.clientY;
         
-        // 1. Calculate the Global Grid Coordinate (G_x, G_y) under the mouse
-        // G_x = (M_x - P_x) / Z_old
         const gridX_under_mouse = (mouseX - this.renderer.panX) / this.renderer.zoomLevel;
         const gridY_under_mouse = (mouseY - this.renderer.panY) / this.renderer.zoomLevel;
 
-        // 2. Calculate the New Pan (P_x_new) to keep G_x, G_y fixed under M_x, M_y at Z_new
-        // P_x_new = M_x - G_x * Z_new
         this.renderer.panX = mouseX - gridX_under_mouse * newZoom;
         this.renderer.panY = mouseY - gridY_under_mouse * newZoom;
 
-        // 3. Apply the new zoom level
         this.renderer.zoomLevel = newZoom;
         this.renderer.updateGridTransform();
         this.renderer.updateVisibleHexes();

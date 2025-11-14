@@ -33,9 +33,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Initialize the application
     function init() {
         const rootStyles = getComputedStyle(document.documentElement);
+        
+        // 1. Read config from CSS and calculate geometry (first meaningful run)
         geometry.initFromCSS(rootStyles);
         
-        geometry.recalculateGeometry(); 
+        // REMOVED: geometry.recalculateGeometry(); // This call is now redundant
+        
+        // 2. Apply calculated geometry variables back to CSS
         renderer.updateCSSVariables(); 
         
         console.log('Initialization complete:', {
@@ -50,6 +54,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         debugPanel.setup(rootStyles);
         inputHandler.setup();
         hoverHandler.setup();
+        
+        // 3. Center and draw the grid based on the newly calculated geometry
         renderer.centerOnHex(0, 0); 
         renderer.updateVisibleHexes();
     }

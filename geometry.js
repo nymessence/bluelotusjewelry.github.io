@@ -21,7 +21,7 @@ export class HexGeometry {
             { x: 1, z: -1 }   // 5: NE
         ];
 
-        this.recalculateGeometry(); 
+        // REMOVED: this.recalculateGeometry(); // Geometry now calculated only after initFromCSS
     }
 
     initFromCSS(rootStyles) {
@@ -43,7 +43,8 @@ export class HexGeometry {
      * Recalculates all internal geometry parameters.
      */
     recalculateGeometry() {
-        const R = this.config.hexRadius;
+        // FIX: Use a fallback value (e.g., 60) if hexRadius is missing or 0
+        const R = this.config.hexRadius || 60; 
         const gapRatio = this.config.gapRatio;
         
         this.hexBoundingW = this.SQRT3 * R; 
@@ -59,21 +60,15 @@ export class HexGeometry {
     }
 
     /**
-     * Odd-R axial to cube conversion with explicit center offset (0, 8).
-     * The axial hex (0, 8) is treated as the center of the spiral (cube 0,0,0).
+     * Odd-R axial to cube conversion with explicit center offset (0, 0).
      */
     offsetToCube(q, r) {
-        // We set the cube origin (x=0, z=0) to map to the axial hex (q=0, r=8).
-        // CRITICAL FIX: To center spiral number 1 at the visual center (q=0, r=0), 
-        // we must set both offsets to 0.
         const Q_CENTER_OFFSET = 0; 
-        const R_CENTER_OFFSET = 0; // Changed from 8 to 0
+        const R_CENTER_OFFSET = 0;
 
-        // Apply visual offset - convert from our grid's axial to the "logical" axial with (0,0) as center
         const logicalQ = q - Q_CENTER_OFFSET;
         const logicalR = r - R_CENTER_OFFSET;
 
-        // Standard Pointy-Top Odd-R to Cube conversion for the logical coordinates
         const x = logicalQ - (logicalR - (logicalR & 1)) / 2;
         const z = logicalR;
         const y = -x - z;
@@ -85,7 +80,6 @@ export class HexGeometry {
      */
     cubeDistance(x, z) {
         const y = -x - z;
-        // ROUND ALL COORDINATES BEFORE CALCULATING DISTANCE
         const intX = Math.round(x);
         const intY = Math.round(y);
         const intZ = Math.round(z);
@@ -94,19 +88,15 @@ export class HexGeometry {
 
     /**
      * Calculates spiral number using proper hexagonal spiral.
-     * References: https://www.redblobgames.com/grids/hexagons/
      */
     generateSpiralNumber(q, r) {
-        // Center is always 1
         if (q === 0 && r === 0) return 1;
 
         const target = this.offsetToCube(q, r);
         const N = this.cubeDistance(target.x, target.z);
         
-        // Count hexes in rings 0 through N-1
         const prevRingsCount = 1 + 3 * N * (N - 1);
         
-        // The 6 cube direction vectors
         const directions = [
             {x: 1, y: -1, z: 0},
             {x: 1, y: 0, z: -1},
@@ -116,8 +106,6 @@ export class HexGeometry {
             {x: 0, y: -1, z: 1}
         ];
         
-        // Start at a corner of ring N
-        // Convention: start by going N steps in direction 4 (which is -x, +z)
         let hex = {x: 0, y: 0, z: 0};
         for (let i = 0; i < N; i++) {
             hex.x += directions[4].x;
@@ -125,15 +113,12 @@ export class HexGeometry {
             hex.z += directions[4].z;
         }
         
-        // Now hex is at (-N, 0, N), which is one corner of the ring
-        // Walk around the ring in the spiral order
         let num = prevRingsCount + 1;
         
         if (hex.x === target.x && hex.y === target.y && hex.z === target.z) {
             return num;
         }
         
-        // Walk around the 6 sides of the hexagon
         for (let i = 0; i < 6; i++) {
             const dir = directions[i];
             for (let j = 0; j < N; j++) {
@@ -154,6 +139,7 @@ export class HexGeometry {
 
     /**
      * Converts hex coordinates to pixel coordinates (Pointy-Top Odd-R)
+     * Returns the pixel position of the hex's TOP-LEFT CORNER of the bounding box.
      */
     hexToPixel(q, r) {
         // Horizontal offset for odd rows
@@ -161,8 +147,8 @@ export class HexGeometry {
         
         const x = this.tileW * q + offset;
         
-        // Y-coordinate: row step (r * tileH)
-        const y = this.tileH * r + this.config.hexRadius;
+        // FIX: Y-coordinate should be calculated only using the row step (r * tileH)
+        const y = this.tileH * r; 
         return { x, y };
     }
 

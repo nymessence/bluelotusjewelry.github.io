@@ -58,7 +58,6 @@ export class ModalHandler {
         const modal = document.createElement('div');
         modal.id = 'hex-modal';
         modal.className = 'hex-modal';
-        modal.style.display = 'none';
         
         modal.innerHTML = `
             <div class="hex-modal-overlay"></div>
@@ -118,7 +117,7 @@ export class ModalHandler {
         overlay.addEventListener('click', () => this.closeModal());
         
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && this.modalElement.style.display !== 'none') {
+            if (e.key === 'Escape' && this.modalElement.classList.contains('active')) {
                 this.closeModal();
             }
         });
@@ -134,38 +133,53 @@ export class ModalHandler {
         
         const mdFile = this.assetMap.get(spiralNum);
         
-        if (!mdFile) {
-            console.log('No content mapped for hex', spiralNum);
-            return;
-        }
+        // Default content in case asset is missing or fails
+        let thumb = null;
+        let main = null;
+        let title = `Hex ${spiralNum} - No Content Mapped`;
+        let description = 'This hexagon does not have a mapped asset file in AssetMap/map.csv.';
         
-        try {
-            const response = await fetch(`AssetMap/${mdFile}`);
-            const text = await response.text();
-            
-            const { thumb, main, title, description } = this.parseMdFile(text);
-            
-            const modal = this.modalElement;
-            const imageElement = modal.querySelector('.hex-modal-image');
-            const titleElement = modal.querySelector('.hex-modal-title');
-            const descElement = modal.querySelector('.hex-modal-description');
-            
-            // Use main image for modal, fallback to thumb
-            imageElement.src = `AssetMap/${main || thumb}`;
-            titleElement.textContent = title;
-            descElement.innerHTML = description;
-            
-            this.currentModalHex = spiralNum;
-            modal.style.display = 'flex';
-            
-            // Trigger animation
-            requestAnimationFrame(() => {
-                modal.classList.add('active');
-            });
-            
-        } catch (error) {
-            console.error('Error loading content:', error);
+        if (mdFile) {
+            try {
+                const response = await fetch(`AssetMap/${mdFile}`);
+                const text = await response.text();
+                
+                const parsedContent = this.parseMdFile(text);
+                thumb = parsedContent.thumb;
+                main = parsedContent.main;
+                title = parsedContent.title;
+                description = parsedContent.description;
+                
+            } catch (error) {
+                console.error('Error loading content:', error);
+                title = `Hex ${spiralNum} - Loading Error`;
+                description = `Failed to load asset file: ${mdFile}. Check the console for network errors.`;
+            }
+        } else {
+            console.log('No content mapped for hex', spiralNum);
         }
+
+        const modal = this.modalElement;
+        const imageElement = modal.querySelector('.hex-modal-image');
+        const titleElement = modal.querySelector('.hex-modal-title');
+        const descElement = modal.querySelector('.hex-modal-description');
+        
+        // Use main image for modal, fallback to thumb, or set empty
+        imageElement.src = main ? `AssetMap/${main}` : (thumb ? `AssetMap/${thumb}` : '');
+        imageElement.alt = imageElement.src ? "Content Image" : ""; 
+        
+        titleElement.textContent = title;
+        descElement.innerHTML = description;
+        
+        this.currentModalHex = spiralNum;
+        
+        // Ensure modal is visible before triggering animation
+        modal.style.visibility = 'visible';
+
+        // Trigger animation
+        requestAnimationFrame(() => {
+            modal.classList.add('active');
+        });
     }
 
     /**
@@ -173,8 +187,9 @@ export class ModalHandler {
      */
     closeModal() {
         this.modalElement.classList.remove('active');
+        // Hide modal after transition
         setTimeout(() => {
-            this.modalElement.style.display = 'none';
+            this.modalElement.style.visibility = 'hidden'; 
             this.currentModalHex = null;
         }, 300);
     }
@@ -209,7 +224,8 @@ export class ModalHandler {
     }
 
     /**
-     * Gets thumbnail URL for a hex spiral number
+     * FIXED: Gets thumbnail URL AND title for a hex spiral number
+     * Returns an object with both thumbUrl and title
      */
     async getThumbnailForHex(spiralNum) {
         const mdFile = this.assetMap.get(spiralNum);
@@ -218,8 +234,13 @@ export class ModalHandler {
         try {
             const response = await fetch(`AssetMap/${mdFile}`);
             const text = await response.text();
-            const { thumb } = this.parseMdFile(text);
-            return thumb ? `AssetMap/${thumb}` : null;
+            const { thumb, title } = this.parseMdFile(text);
+            
+            // Return both thumbnail URL and title
+            return thumb ? { 
+                thumbUrl: `AssetMap/${thumb}`,
+                title: title || `Hex ${spiralNum}`
+            } : null;
         } catch (error) {
             console.warn('Error loading thumbnail:', error);
             return null;
