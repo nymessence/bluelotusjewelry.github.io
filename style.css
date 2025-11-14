@@ -41,25 +41,48 @@ body {
     transform-style: preserve-3d; 
 }
 
-/* ⚠️ CRITICAL FIX: Selector changed to .hex */
 .hex {
     position: absolute;
-    /* Dimensions are set inline in JS, but keeping these variables as fallback/reference */
     width: var(--hex-bounding-w);
     height: var(--hex-bounding-h);
     
     transition: transform 0.2s ease-out;
     will-change: transform;
     
-    /* ⚠️ CRITICAL FIX: Defines the hexagon shape using clip-path */
     -webkit-clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
     clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
     
-    /* Apply initial translation to compensate for the gap size */
     transform: translate(var(--hex-gap-size), var(--hex-gap-size));
     
     transform-style: preserve-3d;
-    cursor: grab;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+/* Thumbnail container */
+.hex-thumbnail-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.hex-thumbnail {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.8;
+    transition: opacity 0.3s ease;
+}
+
+.hex:hover .hex-thumbnail {
+    opacity: 1;
 }
 
 /* Color definitions */
@@ -73,7 +96,6 @@ body {
 --------------------------------------------------
 */
 
-/* ⚠️ FIX: Selector changed to .hex.rotating-hex */
 .hex.rotating-hex {
     z-index: 10;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
@@ -86,7 +108,6 @@ body {
 --------------------------------------------------
 */
 
-/* ⚠️ FIX: Selector changed to .hex */
 .hex .hex-number {
     position: absolute; 
     pointer-events: none; 
@@ -100,9 +121,9 @@ body {
     visibility: hidden;
     opacity: 0;
     transition: opacity 0.3s ease-out;
+    z-index: 2;
 }
 
-/* ⚠️ FIX: Selector changed to .hex */
 #grid-container.show-numbers .hex .hex-number {
     visibility: visible;
     opacity: 1;
@@ -110,7 +131,117 @@ body {
 
 /*
 --------------------------------------------------
-5. Debug Panel Layout and Sizing
+5. Modal Styling
+--------------------------------------------------
+*/
+
+.hex-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.hex-modal.active {
+    opacity: 1;
+}
+
+.hex-modal-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+}
+
+.hex-modal-content {
+    position: relative;
+    max-width: 800px;
+    max-height: 90vh;
+    width: 90%;
+    background: #1a1a1a;
+    border-radius: 16px;
+    border: 3px solid #333;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+}
+
+.hex-modal.active .hex-modal-content {
+    transform: scale(1);
+}
+
+.hex-modal-close {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: rgba(0, 0, 0, 0.5);
+    border: none;
+    color: #fff;
+    font-size: 32px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    transition: background 0.2s ease;
+}
+
+.hex-modal-close:hover {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.hex-modal-image-container {
+    width: 100%;
+    height: 400px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%);
+}
+
+.hex-modal-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.hex-modal-text {
+    padding: 30px;
+    overflow-y: auto;
+    max-height: 50vh;
+}
+
+.hex-modal-title {
+    margin: 0 0 15px 0;
+    font-size: 28px;
+    color: #f0f2f5;
+}
+
+.hex-modal-description {
+    color: #ccc;
+    line-height: 1.6;
+    font-size: 16px;
+}
+
+/*
+--------------------------------------------------
+6. Debug Panel Layout and Sizing
 --------------------------------------------------
 */
 

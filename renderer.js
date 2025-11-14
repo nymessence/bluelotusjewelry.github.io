@@ -1,3 +1,5 @@
+// renderer.js
+
 export class HexRenderer {
     constructor(gridContainer, geometry, config) {
         this.gridContainer = gridContainer;
@@ -8,6 +10,13 @@ export class HexRenderer {
         this.panY = 0;
         this.zoomLevel = 1.0;
         this.renderedHexes = new Map();
+        this.modalHandler = null;
+        this.thumbnailCache = new Map();
+        this.loadedThumbnails = new Set();
+    }
+    
+    setModalHandler(handler) {
+        this.modalHandler = handler;
     }
 
     //-----------------------------------------------------
@@ -99,6 +108,13 @@ export class HexRenderer {
             if (!hexesToKeep.has(key)) {
                 this.gridContainer.removeChild(element);
                 this.renderedHexes.delete(key);
+                
+                // Clean up thumbnail if it exists
+                const spiralNum = this.geometry.generateSpiralNumber(
+                    parseInt(element.dataset.q), 
+                    parseInt(element.dataset.r)
+                );
+                this.loadedThumbnails.delete(spiralNum);
             }
         }
         
@@ -113,6 +129,11 @@ export class HexRenderer {
             const element = this._createHexElement(hex.q, hex.r);
             this.gridContainer.appendChild(element);
             this.renderedHexes.set(hex.key, element);
+            
+            // Load thumbnail asynchronously if enabled
+            if (this.config.showThumbnails && this.modalHandler) {
+                this._loadThumbnailForHex(element, hex.q, hex.r);
+            }
         }
     }
     
@@ -138,10 +159,14 @@ export class HexRenderer {
         // Apply initial transform (sets scale and gap)
         this.geometry.setHexTransform(hex, false); 
         
-        // ⚠️ CRITICAL FIX: Always create and append the number element
+        // Create thumbnail container
+        const thumbContainer = document.createElement('div');
+        thumbContainer.className = 'hex-thumbnail-container';
+        hex.appendChild(thumbContainer);
+        
+        // Create number element
         const number = document.createElement('div');
         number.className = 'hex-number';
-        // The generateSpiralNumber logic is now fixed in geometry.js
         number.textContent = this.geometry.generateSpiralNumber(q, r); 
         
         // Center the number text
@@ -149,9 +174,58 @@ export class HexRenderer {
         number.style.left = '50%';
         number.style.transform = 'translate(-50%, -50%)'; 
         
-        hex.appendChild(number); // Append the number to the hex
+        hex.appendChild(number);
+        
+        // Add click handler for modal
+        hex.addEventListener('click', (e) => {
+            if (this.modalHandler && !e.target.closest('#debug-panel')) {
+                this.modalHandler.openModal(hex);
+            }
+        });
         
         return hex;
+    }
+    
+    /**
+     * Loads thumbnail for a hex asynchronously
+     */
+    async _loadThumbnailForHex(hexElement, q, r) {
+        const spiralNum = this.geometry.generateSpiralNumber(q, r);
+        
+        // Skip if already loaded
+        if (this.loadedThumbnails.has(spiralNum)) return;
+        
+        // Check cache first
+        if (this.thumbnailCache.has(spiralNum)) {
+            this._applyThumbnail(hexElement, this.thumbnailCache.get(spiralNum));
+            this.loadedThumbnails.add(spiralNum);
+            return;
+        }
+        
+        // Load thumbnail
+        if (this.modalHandler) {
+            const thumbUrl = await this.modalHandler.getThumbnailForHex(spiralNum);
+            if (thumbUrl) {
+                this.thumbnailCache.set(spiralNum, thumbUrl);
+                this._applyThumbnail(hexElement, thumbUrl);
+                this.loadedThumbnails.add(spiralNum);
+            }
+        }
+    }
+    
+    /**
+     * Applies thumbnail image to hex element
+     */
+    _applyThumbnail(hexElement, thumbUrl) {
+        const container = hexElement.querySelector('.hex-thumbnail-container');
+        if (!container) return;
+        
+        const img = document.createElement('img');
+        img.src = thumbUrl;
+        img.className = 'hex-thumbnail';
+        img.alt = '';
+        
+        container.appendChild(img);
     }
 
     //-----------------------------------------------------

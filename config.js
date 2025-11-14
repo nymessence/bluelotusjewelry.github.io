@@ -8,7 +8,8 @@ export class HexConfig {
         this.buffer = 12; // Extra tiles outside viewport
         this.epsilon = 1; // Hit testing buffer
         this.hexRadius = 200; // Default radius for the hex grid
-        this.gapRatio = 0.05; // <--- CRITICAL: ADDED DEFAULT GAP RATIO
+        this.gapRatio = 0.05; // Default gap ratio
+        this.showThumbnails = true; // Show thumbnails by default
         
         // Debug mode
         const urlParams = new URLSearchParams(window.location.search);

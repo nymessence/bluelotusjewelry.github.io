@@ -6,8 +6,9 @@ import { HexRenderer } from './renderer.js';
 import { InputHandler } from './input.js';
 import { DebugPanel } from './debug.js';
 import { HexHoverHandler } from './hover.js';
+import { ModalHandler } from './modal.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     const gridContainer = document.getElementById('grid-container');
     if (!gridContainer) {
         console.error("Error: The HTML element with id 'grid-container' was not found.");
@@ -20,7 +21,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderer = new HexRenderer(gridContainer, geometry, config);
     const hoverHandler = new HexHoverHandler(renderer, geometry, config);
     const inputHandler = new InputHandler(gridContainer, renderer, hoverHandler, config);
-    const debugPanel = new DebugPanel(geometry, renderer, config);
+    const modalHandler = new ModalHandler(renderer, geometry, config);
+    const debugPanel = new DebugPanel(geometry, renderer, config, modalHandler);
+
+    // Link modal handler to renderer
+    renderer.setModalHandler(modalHandler);
+    
+    // Initialize modal
+    await modalHandler.initialize();
 
     // Initialize the application
     function init() {
@@ -35,7 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
             hexBoundingW: geometry.hexBoundingW,
             hexBoundingH: geometry.hexBoundingH,
             gapRatio: geometry.config.gapRatio,
-            isDebugMode: config.isDebugMode
+            isDebugMode: config.isDebugMode,
+            showThumbnails: config.showThumbnails
         });
         
         debugPanel.setup(rootStyles);
