@@ -1,8 +1,20 @@
 /* Color Palette */
 :root {
-    --bg-color: #f6ece2; /* Updated Light Background Color */
-    --text-color-primary: #3b5768; /* Dark teal/blue for nav background and content text */
-    --nav-link-color: #ffffff; /* White for navigation links */
+    --bg-color: #f6ece2; 
+    --text-color-primary: #3b5768; 
+    --nav-link-color: #ffffff; 
+    /* VARIABLE: Used for content spacing when navbar is fixed */
+    --navbar-height: 55px; 
+}
+
+/* ----------------------------------------------------- */
+/* --- GLOBAL SCROLLING CONTEXT SETUP --- */
+/* ----------------------------------------------------- */
+html {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: auto; 
 }
 
 /* Reset basic margins/paddings */
@@ -13,16 +25,19 @@ body, h1, p, ul, li {
 }
 
 body {
-    background-color: var(--bg-color); /* Applied new background color */
+    background-color: var(--bg-color);
     font-family: sans-serif;
     color: var(--text-color-primary);
+    height: 100%;
+    overflow: auto; 
 }
 
 /* --- Banner Header Styling --- */
 .banner {
-    /* REVISED: Simple width setting now that NAV is typically moved out */
     width: 100%;
     background-color: var(--bg-color);
+    margin: 0; 
+    padding: 0;
 }
 
 /* Full Banner SVG Area */
@@ -30,6 +45,8 @@ body {
     width: 100%; 
     max-width: 100%;
     margin: 0 auto;
+    padding-bottom: 0; 
+    text-align: center;
 }
 
 .full-banner-svg {
@@ -38,17 +55,38 @@ body {
     height: auto;
 }
 
-/* --- Navigation Bar Styling --- */
+/* ----------------------------------------------------- */
+/* --- Navigation Bar Styling (JS-Controlled Sticky) --- */
+/* ----------------------------------------------------- */
 .navbar {
-    /* --- STICKY NAVIGATION BAR FIX --- */
-    position: sticky; 
-    top: 0;           /* Sticks to the top edge of the viewport */
-    z-index: 1000;    /* Ensures the navbar sits above other content when scrolling */
-    /* ---------------------------------- */
+    /* CRITICAL: Starts in normal document flow */
+    position: relative; 
+    top: 0;           
+    z-index: 1000;    
     
     width: 100%;
     background-color: var(--text-color-primary);
-    display: flex; /* Centers the links */
+    display: block;
+    padding: 0;
+}
+
+/* --- JS-Toggled Fixed Position Class --- */
+.navbar.navbar-fixed {
+    /* Applies fixed positioning when JavaScript toggles the class */
+    position: fixed; 
+    top: 0;
+    left: 0;
+    width: 100%;
+}
+
+/* CRITICAL: When navbar is fixed, push the main content down to prevent overlap */
+.navbar.navbar-fixed + #main-content {
+    margin-top: var(--navbar-height); 
+}
+
+/* Styles for the links wrapper (DESKTOP LAYOUT) */
+.nav-links-wrapper {
+    display: flex;
     justify-content: center;
     padding: 15px 0;
     list-style: none;
@@ -57,9 +95,18 @@ body {
 .navbar a {
     text-decoration: none;
     color: var(--nav-link-color);
-    padding: 0 20px;
+    padding: 0 20px; 
     font-size: 1.1em;
     transition: color 0.3s;
+}
+
+/* Hamburger Icon Styling (Hidden by default on desktop) */
+.hamburger-icon {
+    display: none;
+    cursor: pointer;
+    color: var(--nav-link-color);
+    font-size: 1.5em;
+    padding: 15px;
 }
 
 .navbar a:hover {
@@ -98,4 +145,82 @@ body {
     height: auto;
     margin: 30px auto;
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+/* ----------------------------------------------------------------- */
+/* --- Mobile Layout Fixes (Screens 600px and smaller) --- */
+/* ----------------------------------------------------------------- */
+
+@media (max-width: 600px) {
+    
+    /* Centering the Banner Image */
+    .full-banner-area {
+        text-align: center;
+        padding-bottom: 0; 
+    }
+
+    .full-banner-svg {
+        display: inline-block;
+        max-height: 100px; 
+        width: auto;
+        margin: 10px auto; 
+    }
+    
+    /* Navbar is a flex container for the top row (Icon and potential logo/title) */
+    .navbar {
+        display: flex; 
+        flex-wrap: wrap; 
+        align-items: center; 
+    }
+    
+    /* SHOW HAMBURGER ICON */
+    .hamburger-icon {
+        display: block;
+        margin-left: auto; 
+        position: static; 
+    }
+    
+    /* Links Wrapper: Handles the collapse/expand area */
+    .nav-links-wrapper {
+        width: 100%; 
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 0;
+
+        height: auto; 
+        overflow: hidden;
+        transition: max-height 0.3s ease-in-out;
+        /* HIDES LINKS BY DEFAULT on mobile */
+        max-height: 0; 
+    }
+
+    /* Expands links when hamburger is clicked */
+    .navbar.links-active .nav-links-wrapper {
+        max-height: 500px; 
+    }
+
+    /* COLLAPSED STATE WHEN SCROLLED DOWN */
+    .navbar.scrolled .nav-links-wrapper {
+        max-height: 0;
+        padding: 0;
+    }
+    
+    /* The individual link styling for mobile (full width, vertical padding) */
+    .nav-links-wrapper a {
+        width: 100%;
+        text-align: center;
+        padding: 10px 0; 
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1); 
+        font-size: 1em;
+    }
+    
+    .nav-links-wrapper a:last-child {
+        border-bottom: none;
+    }
+    
+    /* Adjust Main Content Padding */
+    #main-content {
+        padding: 20px 15px;
+    }
 }
