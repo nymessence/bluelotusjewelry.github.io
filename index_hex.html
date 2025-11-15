@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Hexagonal Grid</title>
+    <link rel="stylesheet" href="style_hex.css">
+    <link rel="icon" type="image/svg+xml" href="blue_lotus_logo_export.svg"> 
+</head>
+<body style="background-color: var(--bg-color);">
+    <div id="grid-container">
+    </div>
+    
+    <div id="debug-panel" style="position: fixed; top: 10px; right: 10px; padding: 12px; background: rgba(0, 0, 0, 0.7); color: #fff; border: 1px solid #333; border-radius: 8px; z-index: 10000; font-family: monospace; font-size: 13px; line-height: 1.5; display: none; max-height: 90vh; overflow-y: auto;">
+        <h3 style="margin-top: 0; border-bottom: 1px solid #ccc; padding-bottom: 5px;">⚙️ Debug Controls</h3>
+        
+        <p style="font-size: 11px; margin-bottom: 10px; color: #aaa;">Add ?debug to URL to show.</p>
+        
+        <div id="dbg-thumbnail-toggle-container" style="margin: 10px 0; border-bottom: 1px solid #444; padding-bottom: 10px;">
+        </div>
+        
+        <div id="dbg-number-toggle-container" style="margin: 10px 0; border-bottom: 1px solid #444; padding-bottom: 10px;">
+        </div>
+        
+        <div style="margin: 10px 0; border-bottom: 1px solid #444; padding-bottom: 10px;">
+            <label for="dbg-radius-slider" style="display: block; font-weight: bold; margin-bottom: 5px;">Hex Radius:</label>
+            <input type="range" id="dbg-radius-slider" min="10" max="500" step="1" style="width: 150px; vertical-align: middle;">
+            <span id="dbg-radius-output" style="vertical-align: middle; font-weight: bold;">200</span>
+        </div>
+        
+        <div style="margin: 10px 0; border-bottom: 1px solid #444; padding-bottom: 10px;">
+            <label for="dbg-gap-slider" style="display: block; font-weight: bold; margin-bottom: 5px;">Gap Ratio:</label>
+            <input type="range" id="dbg-gap-slider" min="0.00" max="0.30" step="0.005" style="width: 150px; vertical-align: middle;">
+            <span id="dbg-gap-output" style="vertical-align: middle; font-weight: bold;">0.05</span>
+        </div>
+        
+        <div style="margin: 10px 0; border-bottom: 1px solid #444; padding-bottom: 10px;">
+            <label for="dbg-bg-color" style="display: block; font-weight: bold; margin-bottom: 5px;">Background Color:</label>
+            <input type="color" id="dbg-bg-color">
+        </div>
+        
+        <h4 style="margin-top: 10px;">Tile Colors:</h4>
+        <div style="margin-bottom: 4px;">
+            <label for="dbg-color-1" style="display: inline-block; width: 80px;">Color 1:</label>
+            <input type="color" id="dbg-color-1"><br>
+        </div>
+        <div style="margin-bottom: 4px;">
+            <label for="dbg-color-2" style="display: inline-block; width: 80px;">Color 2:</label>
+            <input type="color" id="dbg-color-2"><br>
+        </div>
+        <div style="margin-bottom: 4px;">
+            <label for="dbg-color-3" style="display: inline-block; width: 80px;">Color 3:</label>
+            <input type="color" id="dbg-color-3"><br>
+        </div>
+        
+        <h4 style="margin-top: 15px; border-top: 1px solid #444; padding-top: 10px;">Modal Styling:</h4>
+        
+        <div style="margin: 10px 0;">
+            <label for="dbg-modal-overlay" style="display: block; font-weight: bold; margin-bottom: 5px;">Overlay Color:</label>
+            <input type="color" id="dbg-modal-overlay">
+        </div>
+        
+        <div style="margin: 10px 0;">
+            <label for="dbg-modal-radius" style="display: block; font-weight: bold; margin-bottom: 5px;">Corner Radius:</label>
+            <input type="range" id="dbg-modal-radius" min="0" max="50" step="1" style="width: 150px; vertical-align: middle;">
+            <span id="dbg-modal-radius-value" style="vertical-align: middle; font-weight: bold;">16</span>
+        </div>
+        
+        <div style="margin: 10px 0;">
+            <label for="dbg-modal-border" style="display: block; font-weight: bold; margin-bottom: 5px;">Border Width:</label>
+            <input type="range" id="dbg-modal-border" min="0" max="10" step="1" style="width: 150px; vertical-align: middle;">
+            <span id="dbg-modal-border-value" style="vertical-align: middle; font-weight: bold;">3</span>
+        </div>
+        
+        <div style="margin: 10px 0;">
+            <label for="dbg-modal-border-color" style="display: block; font-weight: bold; margin-bottom: 5px;">Border Color:</label>
+            <input type="color" id="dbg-modal-border-color">
+        </div>
+        
+        <div style="margin: 10px 0;">
+            <label for="dbg-modal-title-color" style="display: block; font-weight: bold; margin-bottom: 5px;">Title Color:</label>
+            <input type="color" id="dbg-modal-title-color">
+        </div>
+    </div>
+    
+    <script type="module" src="main_hex.js"></script>
+</body>
+</html>

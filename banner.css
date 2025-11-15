@@ -1,0 +1,96 @@
+/* Color Palette */
+:root {
+    --bg-color: #f6ece2; /* Updated Light Background Color */
+    --text-color-primary: #3b5768; /* Dark teal/blue for nav background and content text */
+    --nav-link-color: #ffffff; /* White for navigation links */
+}
+
+/* Reset basic margins/paddings */
+body, h1, p, ul, li {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-color); /* Applied new background color */
+    font-family: sans-serif;
+    color: var(--text-color-primary);
+}
+
+/* --- Banner Header Styling --- */
+.banner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background-color: var(--bg-color); /* Applied new background color */
+}
+
+/* Full Banner SVG Area */
+.full-banner-area {
+    width: 100%; 
+    max-width: 100%;
+    margin-bottom: 0; 
+}
+
+.full-banner-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* --- Navigation Bar Styling --- */
+.navbar {
+    width: 100%;
+    background-color: var(--text-color-primary);
+    display: flex;
+    justify-content: center;
+    padding: 15px 0;
+    list-style: none;
+}
+
+.navbar a {
+    text-decoration: none;
+    color: var(--nav-link-color);
+    padding: 0 20px;
+    font-size: 1.1em;
+    transition: color 0.3s;
+}
+
+.navbar a:hover {
+    color: #e6e6e6;
+}
+
+/* Highlight for the current page */
+.navbar a.current-page {
+    font-weight: bold;
+}
+
+/* --- Main Content Area Styling --- */
+#main-content {
+    padding: 40px; 
+    max-width: 800px; 
+    margin: 0 auto;
+    line-height: 1.6;
+}
+
+#main-content h1 {
+    font-size: 2.5em;
+    color: var(--text-color-primary);
+    margin-bottom: 20px;
+    border-bottom: 2px solid var(--text-color-primary);
+    padding-bottom: 5px;
+}
+
+#main-content p {
+    margin-bottom: 15px;
+}
+
+/* Styling for the image extracted from <link rel="main"> tag */
+.page-main-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 30px auto;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
