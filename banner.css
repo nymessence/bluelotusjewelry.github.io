@@ -20,17 +20,16 @@ body {
 
 /* --- Banner Header Styling --- */
 .banner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    background-color: var(--bg-color); /* Applied new background color */
+    /* REVISED: Simple width setting now that NAV is typically moved out */
+    width: 100%;
+    background-color: var(--bg-color);
 }
 
 /* Full Banner SVG Area */
 .full-banner-area {
     width: 100%; 
     max-width: 100%;
-    margin-bottom: 0; 
+    margin: 0 auto;
 }
 
 .full-banner-svg {
@@ -41,9 +40,15 @@ body {
 
 /* --- Navigation Bar Styling --- */
 .navbar {
+    /* --- STICKY NAVIGATION BAR FIX --- */
+    position: sticky; 
+    top: 0;           /* Sticks to the top edge of the viewport */
+    z-index: 1000;    /* Ensures the navbar sits above other content when scrolling */
+    /* ---------------------------------- */
+    
     width: 100%;
     background-color: var(--text-color-primary);
-    display: flex;
+    display: flex; /* Centers the links */
     justify-content: center;
     padding: 15px 0;
     list-style: none;
