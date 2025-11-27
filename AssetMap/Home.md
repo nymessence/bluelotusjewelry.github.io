@@ -3,4 +3,7 @@
 
 # Home
 
-Home page and overview will be placed here
+Unique, artistic sculptures. Jewelry that is handmade and one-of-a-kind. Inspired by nature, with colors that vibrate to align you with the joy of life.
+
+Take a look around and see what speaks to you.
+
