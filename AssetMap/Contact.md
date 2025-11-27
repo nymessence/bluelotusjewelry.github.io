@@ -3,4 +3,4 @@
 
 # Contact
 
-Placeholder for contact info
+**Instagram:**blue.lotus.handmade
