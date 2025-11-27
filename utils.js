@@ -138,13 +138,15 @@ export function convertMarkdownToHTML(markdown) {
     let mainImageTag = '';
 
     // 1. --- DYNAMIC MACRO REPLACEMENT ---
-    // Regex to find all {{key}} patterns and replace using resolveMacroValue
+    // ... (Macro logic remains the same) ...
+    // Regex to find all {{key}} patterns
     html = html.replace(/{{([^}]+)}}/g, (match, key) => {
         const trimmedKey = key.trim();
         return resolveMacroValue(trimmedKey);
     });
 
     // 2. --- IMAGE LINK EXTRACTION ---
+    // ... (Image logic remains the same) ...
     const mainLinkMatch = html.match(/<link\s+rel="main"\s+href="([^"]+)"/);
     if (mainLinkMatch && mainLinkMatch[1]) {
         const imageSrc = `AssetMap/${mainLinkMatch[1]}`;
@@ -155,12 +157,20 @@ export function convertMarkdownToHTML(markdown) {
     html = mainImageTag + html;
 
     // 3. --- SIMPLE MARKDOWN CONVERSION ---
+    // Convert H1
     html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+
+    // NEW: Convert BOLD text: **text** -> <strong>text</strong>
+    // This must happen BEFORE the paragraph wrapping.
+    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>'); 
+
+    // Replace specific placeholder text
     html = html.replace(/Placeholder for description \(will be pasted later\)/g, '<p><em>Placeholder content goes here.</em></p>');
 
     // 4. --- PARAGRAPH WRAPPING ---
     const lines = html.trim().split('\n').map(line => {
         const trimmedLine = line.trim();
+        // Check if line is empty, starts with <h1>, <img>, or is already HTML (e.g., <strong> from the step above)
         if (trimmedLine === '' || trimmedLine.startsWith('<h1') || trimmedLine.startsWith('<img') || /<[a-z][\s\S]*>/i.test(trimmedLine)) {
             return line;
         }
