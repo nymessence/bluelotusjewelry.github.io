@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Interface</title>
+    <link rel="stylesheet" href="store.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <h1>Store</h1>
+            <div class="category-selector">
+                <label>SELECT CATEGORY</label>
+                <div class="select-wrapper">
+                    <select id="categorySelect">
+                        <option value="All Items">All Items</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Items Grid -->
+    <main class="main-content">
+        <div class="items-grid" id="itemsGrid">
+            <!-- Items will be inserted here by JavaScript -->
+        </div>
+    </main>
+
+    <!-- Modal -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-content" id="modalContent">
+            <div class="modal-header">
+                <h2 id="modalTitle"></h2>
+                <button class="close-btn" id="closeBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="image-gallery">
+                    <img id="modalImage" src="" alt="">
+                    <button class="nav-arrow left-arrow" id="prevBtn">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                    </button>
+                    <button class="nav-arrow right-arrow" id="nextBtn">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </button>
+                    <div class="image-counter" id="imageCounter"></div>
+                </div>
+                <div class="item-details">
+                    <div class="detail-section">
+                        <h3>CATEGORY</h3>
+                        <p id="modalCategory"></p>
+                    </div>
+                    <div class="detail-section">
+                        <h3>DESCRIPTION</h3>
+                        <p id="modalDescription"></p>
+                    </div>
+                    <div class="detail-section">
+                        <h3>PRICE</h3>
+                        <p class="price" id="modalPrice"></p>
+                    </div>
+                    <button class="add-to-cart-btn">Add to Cart</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="store.js"></script>
+</body>
+</html>

@@ -120,8 +120,11 @@ body {
 
 /* --- Main Content Area Styling --- */
 #main-content {
-    padding: 40px; 
-    max-width: 800px; 
+    /* Change padding to give a small gap, especially on large screens */
+    padding: 40px 2.5vw; 
+    /* Set the maximum width to 95% of the viewport width */
+    max-width: 95vw; 
+    /* Centers the content */
     margin: 0 auto;
     line-height: 1.6;
 }
@@ -221,6 +224,6 @@ body {
     
     /* Adjust Main Content Padding */
     #main-content {
-        padding: 20px 15px;
+        padding: 20px 2.5vw;
     }
 }

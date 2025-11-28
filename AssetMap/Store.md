@@ -3,7 +3,5 @@
 
 # Store
 
-Store will be on this tab.
+<iframe src="AssetMap/store.html" width="100%" height="800px" frameborder="0"></iframe>
 
-TODO: Link with shopify API with js then add iframe to embed store here.
-NOTE: These wil be in seperate files and only the iframe to link them will be here.
